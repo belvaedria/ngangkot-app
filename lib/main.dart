@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -9,6 +8,9 @@ import 'core/theme/bloc/theme_event.dart';
 import 'core/theme/bloc/theme_state.dart';
 import 'features/routes/presentation/bloc/last_viewed_trayek_bloc.dart';
 import 'features/routes/presentation/pages/home_page.dart';
+import 'core/network/api_client.dart';
+import 'features/routes/data/repositories/navigasi_repository.dart';
+import 'features/routes/presentation/bloc/navigasi_bloc.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -25,8 +27,11 @@ class NgangkotApp extends StatelessWidget {
         BlocProvider<LastViewedTrayekBloc>(
           create: (_) => LastViewedTrayekBloc(),
         ),
-        BlocProvider<ThemeBloc>(
-          create: (_) => ThemeBloc(),
+        BlocProvider<ThemeBloc>(create: (_) => ThemeBloc()),
+        BlocProvider<NavigasiBloc>(
+          create: (_) => NavigasiBloc(
+            repository: NavigasiRepository(apiClient: ApiClient()),
+          ),
         ),
       ],
       child: BlocBuilder<ThemeBloc, ThemeState>(
@@ -56,9 +61,7 @@ class NgangkotApp extends StatelessWidget {
               profilePage: const _ProfilePlaceholder(),
               themeMode: state.themeMode,
               onThemeChanged: (mode) {
-                context.read<ThemeBloc>().add(
-                  ThemeModeChanged(mode),
-                );
+                context.read<ThemeBloc>().add(ThemeModeChanged(mode));
               },
             ),
           );
@@ -73,10 +76,6 @@ class _ProfilePlaceholder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
-      body: Center(
-        child: Text('Profil'),
-      ),
-    );
+    return const Scaffold(body: Center(child: Text('Profil')));
   }
 }

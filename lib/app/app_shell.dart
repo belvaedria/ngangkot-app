@@ -1,7 +1,18 @@
 import 'package:flutter/material.dart';
-import '../features/routes/presentation/pages/trayek_page.dart';
 
-enum AppPage { beranda, profil, favorit, sekitar, trayek, laporan, edukasi }
+import '../features/routes/presentation/pages/trayek_page.dart';
+import '../features/routes/presentation/pages/navigasi_page.dart';
+
+enum AppPage {
+  beranda,
+  navigasi,
+  profil,
+  favorit,
+  sekitar,
+  trayek,
+  laporan,
+  edukasi,
+}
 
 /// Aksi yang bisa dipanggil dari widget Beranda.
 class AppShellActions {
@@ -70,21 +81,17 @@ class _AppShellState extends State<AppShell> {
       icon: Icons.report_problem_outlined,
       label: 'Laporan saya',
     ),
-    (
-      page: AppPage.edukasi,
-      icon: Icons.menu_book_outlined,
-      label: 'Edukasi',
-    ),
+    (page: AppPage.edukasi, icon: Icons.menu_book_outlined, label: 'Edukasi'),
   ];
 
   AppShellActions get _homeActions => AppShellActions(
-        openRoutes: () => _selectPage(AppPage.trayek),
-        openJourney: () => _showMessage('Fitur navigasi sedang disiapkan.'),
-        openAngkotSekitar: () => _selectPage(AppPage.sekitar),
-        loginRequired: _showLoginDialog,
-        openEducation: () => _selectPage(AppPage.edukasi),
-        openMenu: _openDrawer,
-      );
+    openRoutes: () => _selectPage(AppPage.trayek),
+    openJourney: () => _selectPage(AppPage.navigasi),
+    openAngkotSekitar: () => _selectPage(AppPage.sekitar),
+    loginRequired: _showLoginDialog,
+    openEducation: () => _selectPage(AppPage.edukasi),
+    openMenu: _openDrawer,
+  );
 
   void _openDrawer() {
     if (!_isTabletOrLarger) {
@@ -116,8 +123,7 @@ class _AppShellState extends State<AppShell> {
   }
 
   void _closeDrawerIfNeeded() {
-    if (!_isTabletOrLarger &&
-        _scaffoldKey.currentState?.isDrawerOpen == true) {
+    if (!_isTabletOrLarger && _scaffoldKey.currentState?.isDrawerOpen == true) {
       _scaffoldKey.currentState?.closeDrawer();
     }
   }
@@ -152,6 +158,8 @@ class _AppShellState extends State<AppShell> {
         return widget.profilePage;
       case AppPage.trayek:
         return const TrayekPage();
+      case AppPage.navigasi:
+        return NavigasiPage(onBack: () => _selectPage(AppPage.beranda));
       case AppPage.favorit:
       case AppPage.sekitar:
       case AppPage.laporan:
@@ -175,7 +183,9 @@ class _AppShellState extends State<AppShell> {
     }
 
     final hideGlobalAppBar =
-        _selectedPage == AppPage.beranda || _selectedPage == AppPage.trayek;
+        _selectedPage == AppPage.beranda ||
+        _selectedPage == AppPage.trayek ||
+        _selectedPage == AppPage.navigasi;
 
     return Scaffold(
       key: _scaffoldKey,
@@ -187,11 +197,7 @@ class _AppShellState extends State<AppShell> {
                 style: TextStyle(fontWeight: FontWeight.w800),
               ),
             ),
-      drawer: Drawer(
-        child: SafeArea(
-          child: _buildDrawer(),
-        ),
-      ),
+      drawer: Drawer(child: SafeArea(child: _buildDrawer())),
       body: _currentPage(),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedPage == AppPage.profil ? 1 : 0,

@@ -1,4 +1,3 @@
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -13,10 +12,7 @@ import '../bloc/navigasi_event.dart';
 import '../bloc/navigasi_state.dart';
 
 class NavigasiPage extends StatefulWidget {
-  const NavigasiPage({
-    super.key,
-    required this.onBack,
-  });
+  const NavigasiPage({super.key, required this.onBack});
 
   final VoidCallback onBack;
 
@@ -46,11 +42,11 @@ class _NavigasiPageState extends State<NavigasiPage> {
 
   NavigasiRoute? _selectedRoute;
 
-  final TextEditingController _originController =
-      TextEditingController(text: 'Lokasi saat ini');
+  final TextEditingController _originController = TextEditingController(
+    text: 'Lokasi saat ini',
+  );
 
-  final TextEditingController _destinationController =
-      TextEditingController();
+  final TextEditingController _destinationController = TextEditingController();
 
   final DraggableScrollableController _sheetController =
       DraggableScrollableController();
@@ -73,8 +69,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
 
   Future<void> _initializeLocation() async {
     try {
-      final serviceEnabled =
-          await Geolocator.isLocationServiceEnabled();
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
 
       if (!serviceEnabled) {
         _showMessage('Aktifkan layanan lokasi terlebih dahulu.');
@@ -101,13 +96,15 @@ class _NavigasiPageState extends State<NavigasiPage> {
 
       if (!mounted) return;
 
-      final currentPosition = LatLng(
-        position.latitude,
-        position.longitude,
-      );
+      final currentPosition = LatLng(position.latitude, position.longitude);
 
       setState(() {
         _origin = currentPosition;
+
+        if (_originName == 'Lokasi saat ini') {
+          _originController.text = 'Lokasi saat ini';
+        }
+
         _loadingLocation = false;
       });
 
@@ -117,20 +114,17 @@ class _NavigasiPageState extends State<NavigasiPage> {
 
       _positionSubscription =
           Geolocator.getPositionStream(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-          distanceFilter: 15,
-        ),
-      ).listen((position) {
-        if (!mounted || _hasSearched) return;
+            locationSettings: const LocationSettings(
+              accuracy: LocationAccuracy.high,
+              distanceFilter: 15,
+            ),
+          ).listen((position) {
+            if (!mounted || _hasSearched) return;
 
-        setState(() {
-          _origin = LatLng(
-            position.latitude,
-            position.longitude,
-          );
-        });
-      });
+            setState(() {
+              _origin = LatLng(position.latitude, position.longitude);
+            });
+          });
     } catch (e) {
       if (!mounted) return;
       _showMessage('Gagal mendapatkan lokasi perangkat.');
@@ -204,10 +198,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
     );
   }
 
-  void _selectRoute(
-    NavigasiRoute route,
-    int index,
-  ) {
+  void _selectRoute(NavigasiRoute route, int index) {
     setState(() {
       _selectedRoute = route;
       _selectedRouteIndex = index;
@@ -223,12 +214,8 @@ class _NavigasiPageState extends State<NavigasiPage> {
     if (_destination != null) points.add(_destination!);
 
     for (final segment in route.segments) {
-      points.add(
-        LatLng(segment.from.lat, segment.from.lng),
-      );
-      points.add(
-        LatLng(segment.to.lat, segment.to.lng),
-      );
+      points.add(LatLng(segment.from.lat, segment.from.lng));
+      points.add(LatLng(segment.to.lat, segment.to.lng));
     }
 
     if (points.isEmpty || _mapController == null) return;
@@ -352,9 +339,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
           markerId: const MarkerId('destination'),
           position: _destination!,
           infoWindow: InfoWindow(title: _destinationName),
-          icon: BitmapDescriptor.defaultMarkerWithHue(
-            BitmapDescriptor.hueRed,
-          ),
+          icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRed),
         ),
       );
     }
@@ -365,9 +350,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
   void _showMessage(String message) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text(message)),
-      );
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -399,9 +382,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
             polylines: _buildPolylines(),
           ),
 
-          SafeArea(
-            child: _buildSearchFields(),
-          ),
+          SafeArea(child: _buildSearchFields()),
 
           Positioned(
             right: 16,
@@ -410,7 +391,11 @@ class _NavigasiPageState extends State<NavigasiPage> {
               heroTag: 'my_location',
               backgroundColor: Colors.white,
               foregroundColor: _blue,
-              onPressed: _initializeLocation,
+              onPressed: () async {
+                _originName = 'Lokasi saat ini';
+                _originController.text = _originName;
+                await _initializeLocation();
+              },
               child: const Icon(Icons.my_location_rounded),
             ),
           ),
@@ -447,6 +432,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
           const SizedBox(width: 4),
           Expanded(
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
                 _locationField(
                   label: 'Lokasi awal',
@@ -478,57 +464,57 @@ class _NavigasiPageState extends State<NavigasiPage> {
     required VoidCallback onTap,
     required bool selected,
   }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: 7,
-          vertical: 5,
-        ),
-        child: Row(
-          children: [
-            Icon(
-              icon,
-              size: 17,
-              color: label == 'Tujuan'
-                  ? Colors.redAccent
-                  : _blue,
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    label,
-                    style: const TextStyle(
-                      color: Colors.black54,
-                      fontSize: 10,
-                    ),
+    final isDestination = label == 'Tujuan';
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
+      child: Row(
+        children: [
+          Icon(icon, size: 17, color: isDestination ? Colors.redAccent : _blue),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: const TextStyle(color: Colors.black54, fontSize: 10),
+                ),
+                TextField(
+                  controller: controller,
+                  onChanged: (value) {
+                    if (isDestination) {
+                      _destinationName = value;
+                    } else {
+                      _originName = value;
+                    }
+                  },
+                  decoration: const InputDecoration(
+                    hintText: 'Ketik nama lokasi',
+                    hintStyle: TextStyle(fontSize: 13),
+                    border: InputBorder.none,
+                    isDense: true,
+                    contentPadding: EdgeInsets.zero,
                   ),
-                  Text(
-                    controller.text.isEmpty
-                        ? 'Pilih titik pada peta'
-                        : controller.text,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: selected ? _blue : _ink,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
+                  style: TextStyle(
+                    color: selected ? _blue : _ink,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-            const Icon(
-              Icons.edit_location_alt_outlined,
-              size: 19,
-              color: Colors.black45,
+          ),
+          IconButton(
+            onPressed: onTap,
+            tooltip: 'Pilih lokasi di peta',
+            icon: const Icon(
+              Icons.map_outlined,
+              size: 20,
+              color: Colors.black54,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -549,9 +535,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
             return Container(
               decoration: const BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.vertical(
-                  top: Radius.circular(25),
-                ),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(25)),
                 boxShadow: [
                   BoxShadow(
                     color: Colors.black12,
@@ -585,14 +569,9 @@ class _NavigasiPageState extends State<NavigasiPage> {
     );
   }
 
-  Widget _buildPanelContent(
-    NavigasiState state,
-    bool hasResults,
-  ) {
+  Widget _buildPanelContent(NavigasiState state, bool hasResults) {
     if (_loadingLocation) {
-      return const Center(
-        child: CircularProgressIndicator(),
-      );
+      return const Center(child: CircularProgressIndicator());
     }
 
     if (state is NavigasiLoading) {
@@ -606,17 +585,11 @@ class _NavigasiPageState extends State<NavigasiPage> {
     }
 
     if (state is NavigasiError) {
-      return _messagePanel(
-        Icons.error_outline_rounded,
-        state.message,
-      );
+      return _messagePanel(Icons.error_outline_rounded, state.message);
     }
 
     if (state is NavigasiEmpty) {
-      return _messagePanel(
-        Icons.route_outlined,
-        state.message,
-      );
+      return _messagePanel(Icons.route_outlined, state.message);
     }
 
     if (state is NavigasiSuccess) {
@@ -646,10 +619,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
         const SizedBox(height: 7),
         const Text(
           'Pilih tujuan dengan mengetuk lokasi pada peta.',
-          style: TextStyle(
-            color: Colors.black54,
-            fontSize: 12,
-          ),
+          style: TextStyle(color: Colors.black54, fontSize: 12),
         ),
         const SizedBox(height: 12),
         OutlinedButton.icon(
@@ -669,10 +639,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
         Text(
           message,
           textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: _ink,
-            fontWeight: FontWeight.w600,
-          ),
+          style: const TextStyle(color: _ink, fontWeight: FontWeight.w600),
         ),
       ],
     );
@@ -693,10 +660,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
         const SizedBox(height: 5),
         Text(
           '${routes.length} alternatif rute ditemukan',
-          style: const TextStyle(
-            color: Colors.black54,
-            fontSize: 12,
-          ),
+          style: const TextStyle(color: Colors.black54, fontSize: 12),
         ),
         const SizedBox(height: 15),
         ...List.generate(routes.length, (index) {
@@ -709,9 +673,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
               margin: const EdgeInsets.only(bottom: 12),
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: selected
-                    ? const Color(0xFFEFF6FF)
-                    : Colors.white,
+                color: selected ? const Color(0xFFEFF6FF) : Colors.white,
                 border: Border.all(
                   color: selected ? _blue : const Color(0xFFE3EAF2),
                   width: selected ? 1.5 : 1,
@@ -734,11 +696,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
                         ),
                       ),
                       if (selected)
-                        const Icon(
-                          Icons.check_circle,
-                          color: _blue,
-                          size: 19,
-                        ),
+                        const Icon(Icons.check_circle, color: _blue, size: 19),
                     ],
                   ),
                   const SizedBox(height: 12),
@@ -806,10 +764,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
                 Text(
                   '${segment.durationMin} menit • ${_formatDistance(segment.distanceM)}'
                   '${segment.fareLabel == null ? '' : ' • ${segment.fareLabel}'}',
-                  style: const TextStyle(
-                    color: Colors.black54,
-                    fontSize: 11,
-                  ),
+                  style: const TextStyle(color: Colors.black54, fontSize: 11),
                 ),
               ],
             ),

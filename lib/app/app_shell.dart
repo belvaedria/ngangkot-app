@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../features/education/presentation/pages/education_page.dart';
 
 import '../features/routes/presentation/pages/trayek_page.dart';
 import '../features/routes/presentation/pages/navigasi_page.dart';
@@ -112,12 +113,6 @@ class _AppShellState extends State<AppShell> {
       return;
     }
 
-    if (page == AppPage.edukasi) {
-      _showMessage('Panduan aplikasi dan tips menaiki angkot.');
-      _closeDrawerIfNeeded();
-      return;
-    }
-
     setState(() => _selectedPage = page);
     _closeDrawerIfNeeded();
   }
@@ -160,10 +155,11 @@ class _AppShellState extends State<AppShell> {
         return const TrayekPage();
       case AppPage.navigasi:
         return NavigasiPage(onBack: () => _selectPage(AppPage.beranda));
+      case AppPage.edukasi:
+        return EducationPage(onBack: () => _selectPage(AppPage.beranda));
       case AppPage.favorit:
       case AppPage.sekitar:
       case AppPage.laporan:
-      case AppPage.edukasi:
         return widget.homePageBuilder(_homeActions);
     }
   }
@@ -185,7 +181,8 @@ class _AppShellState extends State<AppShell> {
     final hideGlobalAppBar =
         _selectedPage == AppPage.beranda ||
         _selectedPage == AppPage.trayek ||
-        _selectedPage == AppPage.navigasi;
+        _selectedPage == AppPage.navigasi ||
+        _selectedPage == AppPage.edukasi;
 
     return Scaffold(
       key: _scaffoldKey,

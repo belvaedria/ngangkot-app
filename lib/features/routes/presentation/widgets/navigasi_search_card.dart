@@ -20,6 +20,7 @@ class NavigasiSearchCard extends StatelessWidget {
     required this.predictionError,
     required this.isUsingCurrentLocation,
     required this.hasOriginText,
+    this.loadingLocation = false,
     required this.hasDestinationText,
     required this.onOriginChanged,
     required this.onDestinationChanged,
@@ -50,6 +51,7 @@ class NavigasiSearchCard extends StatelessWidget {
   final String? predictionError;
   final bool isUsingCurrentLocation;
   final bool hasOriginText;
+  final bool loadingLocation;
   final bool hasDestinationText;
   final ValueChanged<String> onOriginChanged;
   final ValueChanged<String> onDestinationChanged;
@@ -63,7 +65,7 @@ class NavigasiSearchCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    return TextFieldTapRegion(child: Padding(
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -114,6 +116,7 @@ class NavigasiSearchCard extends StatelessWidget {
                         isMapPicking:
                             mapPickTarget == NavigasiLocationField.origin,
                         hasText: hasOriginText,
+                        loading: loadingLocation,
                         onChanged: onOriginChanged,
                         onClear: onClearOrigin,
                         onMapPickTap: onUseCurrentLocation,
@@ -204,7 +207,7 @@ class NavigasiSearchCard extends StatelessWidget {
           ],
         ],
       ),
-    );
+    ));
   }
 }
 
@@ -223,6 +226,7 @@ class _LocationInputRow extends StatelessWidget {
     required this.onMapPickTap,
     this.showMapButton = true,
     this.isGpsButton = false,
+    this.loading = false,
   });
 
   final String label;
@@ -238,6 +242,7 @@ class _LocationInputRow extends StatelessWidget {
   final VoidCallback onMapPickTap;
   final bool showMapButton;
   final bool isGpsButton;
+  final bool loading;
 
   @override
   Widget build(BuildContext context) {
@@ -286,6 +291,7 @@ class _LocationInputRow extends StatelessWidget {
             ],
           ),
         ),
+        if (loading) const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
         if (isActiveField && hasText)
           IconButton(
             tooltip: 'Hapus teks',

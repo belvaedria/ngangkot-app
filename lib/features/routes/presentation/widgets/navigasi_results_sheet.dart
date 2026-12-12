@@ -86,8 +86,6 @@ class NavigasiResultsSheet extends StatelessWidget {
         state is NavigasiError;
 
     return DraggableScrollableSheet(
-      key: ValueKey<bool>(isResultPhase),
-      controller: controller,
       initialChildSize: isResultPhase ? 0.44 : 0.30,
       minChildSize: isResultPhase ? 0.16 : 0.13,
       maxChildSize: isResultPhase ? 0.85 : 0.62,

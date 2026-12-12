@@ -436,10 +436,13 @@ class _NavigasiPageState extends State<NavigasiPage> {
       return;
     }
 
-    _hasSearched = true;
-    _selectedRoute = null;
-    _selectedRouteIndex = 0;
+    setState(() {
+      _hasSearched = true;
+      _selectedRoute = null;
+      _selectedRouteIndex = 0;
+    });
 
+    debugPrint('Navigasi request: ${_origin!.latitude}, ${_origin!.longitude} -> ${_destination!.latitude}, ${_destination!.longitude}');
     context.read<NavigasiBloc>().add(
       CariRuteRequested(
         NavigasiRequest(
@@ -752,6 +755,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
                     predictionError: _predictionError,
                     isUsingCurrentLocation: _isUsingCurrentLocation,
                     hasOriginText: _originController.text.isNotEmpty,
+                    loadingLocation: _loadingLocation && _isUsingCurrentLocation,
                     hasDestinationText: _destinationController.text.isNotEmpty,
                     onOriginChanged: (val) =>
                         _onFieldChanged(NavigasiLocationField.origin, val),

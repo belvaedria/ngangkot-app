@@ -207,12 +207,6 @@ class NavigasiResultsSheet extends StatelessWidget {
                 ],
               ),
             ),
-            if (loadingLocation)
-              const SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
           ],
         ),
         const SizedBox(height: 12),

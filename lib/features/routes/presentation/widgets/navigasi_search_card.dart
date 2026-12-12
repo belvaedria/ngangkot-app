@@ -116,7 +116,8 @@ class NavigasiSearchCard extends StatelessWidget {
                         hasText: hasOriginText,
                         onChanged: onOriginChanged,
                         onClear: onClearOrigin,
-                        onMapPickTap: onToggleMapPickOrigin,
+                        onMapPickTap: onUseCurrentLocation,
+                        isGpsButton: true,
                       ),
                       const Padding(
                         padding: EdgeInsets.only(left: 28),
@@ -140,6 +141,7 @@ class NavigasiSearchCard extends StatelessWidget {
                         onChanged: onDestinationChanged,
                         onClear: onClearDestination,
                         onMapPickTap: onToggleMapPickDestination,
+                        showMapButton: false,
                       ),
                     ],
                   ),
@@ -147,6 +149,118 @@ class NavigasiSearchCard extends StatelessWidget {
               ],
             ),
           ),
+          if (mapPickTarget == null) ...[
+            const SizedBox(height: 10),
+            Center(
+              child: Material(
+                color: NavigasiSearchCard._blue,
+                elevation: 4,
+                borderRadius: BorderRadius.circular(30),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(30),
+                  onTap: () async {
+                    FocusManager.instance.primaryFocus?.unfocus();
+
+                    final target =
+                        await showModalBottomSheet<NavigasiLocationField>(
+                          context: context,
+                          backgroundColor: Colors.white,
+                          shape: const RoundedRectangleBorder(
+                            borderRadius: BorderRadius.vertical(
+                              top: Radius.circular(24),
+                            ),
+                          ),
+                          builder: (sheetContext) {
+                            return SafeArea(
+                              child: Padding(
+                                padding: const EdgeInsets.all(20),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      'Pilih lokasi di peta',
+                                      style: TextStyle(
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.w700,
+                                        color: NavigasiSearchCard._ink,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    const Text(
+                                      'Tentukan lokasi yang ingin dipilih.',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        color: NavigasiSearchCard._muted,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 16),
+                                    ListTile(
+                                      leading: const Icon(
+                                        Icons.radio_button_checked,
+                                        color: NavigasiSearchCard._blue,
+                                      ),
+                                      title: const Text('Lokasi awal'),
+                                      trailing: const Icon(
+                                        Icons.chevron_right_rounded,
+                                      ),
+                                      onTap: () => Navigator.pop(
+                                        sheetContext,
+                                        NavigasiLocationField.origin,
+                                      ),
+                                    ),
+                                    const Divider(height: 1),
+                                    ListTile(
+                                      leading: const Icon(
+                                        Icons.location_on_rounded,
+                                        color: Color(0xFFEF4444),
+                                      ),
+                                      title: const Text('Tujuan'),
+                                      trailing: const Icon(
+                                        Icons.chevron_right_rounded,
+                                      ),
+                                      onTap: () => Navigator.pop(
+                                        sheetContext,
+                                        NavigasiLocationField.destination,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        );
+
+                    if (!context.mounted) return;
+
+                    if (target == NavigasiLocationField.origin) {
+                      onToggleMapPickOrigin();
+                    } else if (target == NavigasiLocationField.destination) {
+                      onToggleMapPickDestination();
+                    }
+                  },
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.map_outlined, size: 18, color: Colors.white),
+                        SizedBox(width: 8),
+                        Text(
+                          'Pilih di peta',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
           if (showDropdown) ...[
             const SizedBox(height: 8),
             _SuggestionsDropdown(
@@ -163,10 +277,7 @@ class NavigasiSearchCard extends StatelessWidget {
             ),
           ] else if (mapPickTarget != null) ...[
             const SizedBox(height: 8),
-            _MapPickBanner(
-              target: mapPickTarget!,
-              onCancel: onCancelMapPick,
-            ),
+            _MapPickBanner(target: mapPickTarget!, onCancel: onCancelMapPick),
           ],
         ],
       ),
@@ -187,6 +298,8 @@ class _LocationInputRow extends StatelessWidget {
     required this.onChanged,
     required this.onClear,
     required this.onMapPickTap,
+    this.showMapButton = true,
+    this.isGpsButton = false,
   });
 
   final String label;
@@ -200,6 +313,8 @@ class _LocationInputRow extends StatelessWidget {
   final ValueChanged<String> onChanged;
   final VoidCallback onClear;
   final VoidCallback onMapPickTap;
+  final bool showMapButton;
+  final bool isGpsButton;
 
   @override
   Widget build(BuildContext context) {
@@ -259,20 +374,19 @@ class _LocationInputRow extends StatelessWidget {
               color: NavigasiSearchCard._muted,
             ),
           ),
-        IconButton(
-          tooltip: 'Pilih lokasi di peta',
-          visualDensity: VisualDensity.compact,
-          onPressed: onMapPickTap,
-          icon: Icon(
-            isMapPicking
-                ? Icons.add_location_alt_rounded
-                : Icons.map_outlined,
-            size: 20,
-            color: isMapPicking
-                ? NavigasiSearchCard._blue
-                : NavigasiSearchCard._muted,
+        if (showMapButton)
+          IconButton(
+            tooltip: isGpsButton
+                ? 'Gunakan lokasi perangkat'
+                : 'Pilih lokasi di peta',
+            visualDensity: VisualDensity.compact,
+            onPressed: onMapPickTap,
+            icon: Icon(
+              isGpsButton ? Icons.my_location_rounded : Icons.map_outlined,
+              size: 20,
+              color: NavigasiSearchCard._blue,
+            ),
           ),
-        ),
       ],
     );
   }
@@ -301,8 +415,10 @@ class _SuggestionsDropdown extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final maxListHeight =
-        (MediaQuery.sizeOf(context).height * 0.42).clamp(240.0, 360.0);
+    final maxListHeight = (MediaQuery.sizeOf(context).height * 0.42).clamp(
+      240.0,
+      360.0,
+    );
 
     return Material(
       color: Colors.white,
@@ -480,18 +596,16 @@ class _SuggestionsDropdown extends StatelessWidget {
 }
 
 class _MapPickBanner extends StatelessWidget {
-  const _MapPickBanner({
-    required this.target,
-    required this.onCancel,
-  });
+  const _MapPickBanner({required this.target, required this.onCancel});
 
   final NavigasiLocationField target;
   final VoidCallback onCancel;
 
   @override
   Widget build(BuildContext context) {
-    final label =
-        target == NavigasiLocationField.origin ? 'Lokasi Awal' : 'Tujuan';
+    final label = target == NavigasiLocationField.origin
+        ? 'Lokasi Awal'
+        : 'Tujuan';
 
     return Material(
       color: NavigasiSearchCard._ink,
@@ -501,11 +615,7 @@ class _MapPickBanner extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
         child: Row(
           children: [
-            const Icon(
-              Icons.touch_app_rounded,
-              size: 18,
-              color: Colors.white,
-            ),
+            const Icon(Icons.touch_app_rounded, size: 18, color: Colors.white),
             const SizedBox(width: 9),
             Expanded(
               child: Text(

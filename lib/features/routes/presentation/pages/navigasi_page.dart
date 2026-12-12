@@ -18,11 +18,7 @@ import '../widgets/navigasi_results_sheet.dart';
 import '../widgets/navigasi_search_card.dart';
 
 class NavigasiPage extends StatefulWidget {
-  const NavigasiPage({
-    super.key,
-    required this.onBack,
-    this.placesRepository,
-  });
+  const NavigasiPage({super.key, required this.onBack, this.placesRepository});
 
   final VoidCallback onBack;
   final PlacesRepository? placesRepository;
@@ -76,9 +72,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
       DraggableScrollableController();
 
   bool get _showDropdown =>
-      _activeField != null &&
-      _isTypingInActiveField &&
-      _mapPickTarget == null;
+      _activeField != null && _isTypingInActiveField && _mapPickTarget == null;
 
   @override
   void initState() {
@@ -109,42 +103,15 @@ class _NavigasiPageState extends State<NavigasiPage> {
   void _handleFocusChange() {
     if (!mounted) return;
 
-    if (_originFocusNode.hasFocus) {
-      setState(() {
-        if (_activeField != NavigasiLocationField.origin) {
-          _isTypingInActiveField = false;
-          _predictions = const [];
-          _predictionError = null;
-        }
+    setState(() {
+      if (_originFocusNode.hasFocus) {
         _activeField = NavigasiLocationField.origin;
-        _mapPickTarget = null;
-      });
-
-      if (_isUsingCurrentLocation &&
-          _originController.text == _defaultOriginLabel) {
-        _originController.selection = TextSelection(
-          baseOffset: 0,
-          extentOffset: _originController.text.length,
-        );
-      }
-      return;
-    }
-
-    if (_destinationFocusNode.hasFocus) {
-      setState(() {
-        if (_activeField != NavigasiLocationField.destination) {
-          _isTypingInActiveField = false;
-          _predictions = const [];
-          _predictionError = null;
-        }
+      } else if (_destinationFocusNode.hasFocus) {
         _activeField = NavigasiLocationField.destination;
-        _mapPickTarget = null;
-      });
-      return;
-    }
-
-    // Tidak ada field yang fokus -> tutup dropdown agar tidak menutupi peta.
-    _dismissDropdown(unfocus: false);
+      } else {
+        _activeField = null;
+      }
+    });
   }
 
   Future<void> _initializeLocation({bool forceMoveCamera = true}) async {
@@ -198,17 +165,18 @@ class _NavigasiPageState extends State<NavigasiPage> {
       }
 
       await _positionSubscription?.cancel();
-      _positionSubscription = Geolocator.getPositionStream(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-          distanceFilter: 20,
-        ),
-      ).listen((pos) {
-        if (!mounted || !_isUsingCurrentLocation || _hasSearched) return;
-        setState(() {
-          _origin = LatLng(pos.latitude, pos.longitude);
-        });
-      });
+      _positionSubscription =
+          Geolocator.getPositionStream(
+            locationSettings: const LocationSettings(
+              accuracy: LocationAccuracy.high,
+              distanceFilter: 20,
+            ),
+          ).listen((pos) {
+            if (!mounted || !_isUsingCurrentLocation || _hasSearched) return;
+            setState(() {
+              _origin = LatLng(pos.latitude, pos.longitude);
+            });
+          });
 
       if (_isUsingCurrentLocation && _destination != null) {
         _searchIfReady();
@@ -242,7 +210,8 @@ class _NavigasiPageState extends State<NavigasiPage> {
   }
 
   void _onFieldChanged(NavigasiLocationField field, String value) {
-    final trimmed = value.trim();
+    _searchDebounce?.cancel();
+    _autocompleteCancelToken?.cancel();
 
     setState(() {
       _activeField = field;
@@ -261,71 +230,13 @@ class _NavigasiPageState extends State<NavigasiPage> {
       _selectedRoute = null;
       _selectedRouteIndex = 0;
 
-      if (trimmed.length < 2) {
-        _isTypingInActiveField = false;
-        _isLoadingPredictions = false;
-        _predictions = const [];
-        _predictionError = null;
-      } else {
-        _isTypingInActiveField = true;
-        _isLoadingPredictions = true;
-        _predictionError = null;
-      }
+      _isTypingInActiveField = false;
+      _isLoadingPredictions = false;
+      _predictions = const [];
+      _predictionError = null;
     });
 
     context.read<NavigasiBloc>().add(ResetNavigasiRequested());
-
-    _searchDebounce?.cancel();
-    _autocompleteCancelToken?.cancel();
-
-    if (trimmed.length < 2) return;
-
-    _searchDebounce = Timer(const Duration(milliseconds: 350), () {
-      _fetchPredictions(field, trimmed);
-    });
-  }
-
-  Future<void> _fetchPredictions(
-    NavigasiLocationField field,
-    String query,
-  ) async {
-    final cancelToken = CancelToken();
-    _autocompleteCancelToken = cancelToken;
-
-    try {
-      final results = await _placesRepository.autocomplete(
-        query,
-        cancelToken: cancelToken,
-      );
-
-      if (!mounted ||
-          cancelToken.isCancelled ||
-          _activeField != field ||
-          !_isTypingInActiveField) {
-        return;
-      }
-
-      setState(() {
-        _isLoadingPredictions = false;
-        _predictions = results;
-        _predictionError = null;
-      });
-    } on DioException catch (e) {
-      if (CancelToken.isCancel(e)) return;
-      if (!mounted) return;
-      setState(() {
-        _isLoadingPredictions = false;
-        _predictions = const [];
-        _predictionError = 'Gagal memuat saran lokasi.';
-      });
-    } catch (e) {
-      if (!mounted || cancelToken.isCancelled) return;
-      setState(() {
-        _isLoadingPredictions = false;
-        _predictions = const [];
-        _predictionError = e.toString().replaceFirst('Exception: ', '');
-      });
-    }
   }
 
   Future<void> _onSelectPrediction(PlacePrediction prediction) async {
@@ -346,12 +257,15 @@ class _NavigasiPageState extends State<NavigasiPage> {
     });
 
     try {
-      final details = await _placesRepository.getPlaceDetails(prediction.placeId);
+      final details = await _placesRepository.getPlaceDetails(
+        prediction.placeId,
+      );
       if (!mounted) return;
 
       final point = LatLng(details.lat, details.lng);
-      final resolvedName =
-          details.displayLabel.isNotEmpty ? details.displayLabel : prediction.mainText;
+      final resolvedName = details.displayLabel.isNotEmpty
+          ? details.displayLabel
+          : prediction.mainText;
 
       setState(() {
         if (targetField == NavigasiLocationField.origin) {
@@ -380,14 +294,20 @@ class _NavigasiPageState extends State<NavigasiPage> {
 
   Future<void> _useCurrentLocationAsOrigin() async {
     _dismissDropdown();
+
     setState(() {
       _isUsingCurrentLocation = true;
+      _origin = null;
       _originName = _defaultOriginLabel;
       _originController.text = _defaultOriginLabel;
+
       _mapPickTarget = null;
       _hasSearched = false;
       _selectedRoute = null;
+      _selectedRouteIndex = 0;
     });
+
+    context.read<NavigasiBloc>().add(ResetNavigasiRequested());
 
     await _initializeLocation(forceMoveCamera: true);
   }
@@ -420,62 +340,63 @@ class _NavigasiPageState extends State<NavigasiPage> {
   }
 
   void _toggleMapPickMode(NavigasiLocationField target) {
-    _dismissDropdown();
-    setState(() {
-      _mapPickTarget = _mapPickTarget == target ? null : target;
-    });
-  }
-
-  Future<void> _onMapTap(LatLng position) async {
-    if (_showDropdown) {
-      _dismissDropdown();
-      return;
-    }
+    _searchDebounce?.cancel();
+    _autocompleteCancelToken?.cancel();
 
     FocusManager.instance.primaryFocus?.unfocus();
 
+    setState(() {
+      _activeField = null;
+      _isTypingInActiveField = false;
+      _isLoadingPredictions = false;
+      _predictions = const [];
+      _predictionError = null;
+
+      _mapPickTarget = target;
+    });
+  }
+
+  void _onMapTap(LatLng position) {
     final target = _mapPickTarget;
+
+    // Abaikan ketukan biasa jika mode pemilihan
+    // lokasi belum diaktifkan.
     if (target == null) return;
 
-    final fallbackLabel = target == NavigasiLocationField.origin
-        ? 'Titik asal pilihan'
-        : 'Titik tujuan pilihan';
+    FocusManager.instance.primaryFocus?.unfocus();
 
     setState(() {
       if (target == NavigasiLocationField.origin) {
         _isUsingCurrentLocation = false;
         _origin = position;
-        _originName = fallbackLabel;
-        _originController.text = fallbackLabel;
+
+        _originName =
+            _originController.text.trim().isNotEmpty &&
+                _originController.text != _defaultOriginLabel
+            ? _originController.text.trim()
+            : 'Titik asal pilihan';
+
+        _originController.text = _originName;
       } else {
         _destination = position;
-        _destinationName = fallbackLabel;
-        _destinationController.text = fallbackLabel;
+
+        _destinationName = _destinationController.text.trim().isNotEmpty
+            ? _destinationController.text.trim()
+            : 'Titik tujuan pilihan';
+
+        _destinationController.text = _destinationName;
       }
+
       _mapPickTarget = null;
+      _activeField = null;
       _hasSearched = false;
       _selectedRoute = null;
+      _selectedRouteIndex = 0;
     });
+
+    context.read<NavigasiBloc>().add(ResetNavigasiRequested());
 
     _searchIfReady();
-
-    final resolvedAddress = await _placesRepository.reverseGeocode(
-      position.latitude,
-      position.longitude,
-    );
-
-    if (!mounted || resolvedAddress == null || resolvedAddress.isEmpty) return;
-
-    setState(() {
-      if (target == NavigasiLocationField.origin && _origin == position) {
-        _originName = resolvedAddress;
-        _originController.text = resolvedAddress;
-      } else if (target == NavigasiLocationField.destination &&
-          _destination == position) {
-        _destinationName = resolvedAddress;
-        _destinationController.text = resolvedAddress;
-      }
-    });
   }
 
   void _selectPopularDestination(PopularDestination dest) {
@@ -696,9 +617,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
             title: _originName.isEmpty ? _defaultOriginLabel : _originName,
             snippet: 'Lokasi awal',
           ),
-          icon: BitmapDescriptor.defaultMarkerWithHue(
-            BitmapDescriptor.hueAzure,
-          ),
+          icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueBlue),
         ),
       );
     }

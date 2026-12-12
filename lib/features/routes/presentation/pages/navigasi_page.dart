@@ -614,6 +614,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
         Marker(
           markerId: const MarkerId('origin'),
           position: _origin!,
+          onTap: () => _onMapTap(_origin!),
           infoWindow: InfoWindow(
             title: _originName.isEmpty ? _defaultOriginLabel : _originName,
             snippet: 'Lokasi awal',
@@ -628,6 +629,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
         Marker(
           markerId: const MarkerId('destination'),
           position: _destination!,
+          onTap: () => _onMapTap(_destination!),
           infoWindow: InfoWindow(
             title: _destinationName.isEmpty ? 'Tujuan' : _destinationName,
             snippet: 'Lokasi tujuan',
@@ -701,7 +703,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
             ? state.response.routes
             : const <NavigasiRoute>[];
         final hasBothEndpoints = _origin != null && _destination != null;
-        final hideBottomSheet = _showDropdown || _mapPickTarget != null;
+        final hideBottomSheet = _activeField != null || _mapPickTarget != null;
 
         return Scaffold(
           resizeToAvoidBottomInset: false,
@@ -723,7 +725,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
                   }
                 },
                 onTap: _onMapTap,
-                style: '[{"featureType":"poi","elementType":"labels","stylers":[{"visibility":"off"}]},{"featureType":"transit","elementType":"labels","stylers":[{"visibility":"off"}]}]',
+
                 myLocationEnabled: false,
                 myLocationButtonEnabled: false,
                 zoomControlsEnabled: false,

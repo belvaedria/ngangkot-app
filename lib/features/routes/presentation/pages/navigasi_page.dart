@@ -71,8 +71,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
   final DraggableScrollableController _sheetController =
       DraggableScrollableController();
 
-  bool get _showDropdown =>
-      _activeField != null && _isTypingInActiveField && _mapPickTarget == null;
+  bool get _showDropdown => false;
 
   @override
   void initState() {
@@ -81,6 +80,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
         widget.placesRepository ?? PlacesRepository(apiClient: ApiClient());
     _originFocusNode.addListener(_handleFocusChange);
     _destinationFocusNode.addListener(_handleFocusChange);
+    context.read<NavigasiBloc>().add(ResetNavigasiRequested());
     _initializeLocation();
   }
 
@@ -142,6 +142,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
       final position = await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(
           accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 15),
         ),
       );
 
@@ -158,7 +159,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
         _loadingLocation = false;
       });
 
-      if (forceMoveCamera) {
+      if (forceMoveCamera && _isUsingCurrentLocation && _mapPickTarget == null) {
         await _mapController?.animateCamera(
           CameraUpdate.newLatLngZoom(currentPosition, 15),
         );
@@ -421,7 +422,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
   }
 
   void _searchIfReady() {
-    if (_origin == null || _destination == null) return;
+    if (!mounted || _mapPickTarget != null || _origin == null || _destination == null) return;
 
     final distanceMeters = Geolocator.distanceBetween(
       _origin!.latitude,
@@ -686,7 +687,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
   Widget build(BuildContext context) {
     return BlocConsumer<NavigasiBloc, NavigasiState>(
       listener: (context, state) {
-        if (state is NavigasiSuccess && state.response.routes.isNotEmpty) {
+        if (_hasSearched && _origin != null && _destination != null && state is NavigasiSuccess && state.response.routes.isNotEmpty) {
           final firstRoute = state.response.routes.first;
           setState(() {
             _selectedRoute = firstRoute;
@@ -696,7 +697,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
         }
       },
       builder: (context, state) {
-        final routes = state is NavigasiSuccess
+        final routes = _hasSearched && _origin != null && _destination != null && state is NavigasiSuccess
             ? state.response.routes
             : const <NavigasiRoute>[];
         final hasBothEndpoints = _origin != null && _destination != null;
@@ -722,6 +723,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
                   }
                 },
                 onTap: _onMapTap,
+                style: '[{"featureType":"poi","elementType":"labels","stylers":[{"visibility":"off"}]},{"featureType":"transit","elementType":"labels","stylers":[{"visibility":"off"}]}]',
                 myLocationEnabled: false,
                 myLocationButtonEnabled: false,
                 zoomControlsEnabled: false,
@@ -803,7 +805,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
                 NavigasiResultsSheet(
                   controller: _sheetController,
                   state: state,
-                  hasBothEndpoints: hasBothEndpoints || _hasSearched,
+                  hasBothEndpoints: hasBothEndpoints,
                   loadingLocation: _loadingLocation,
                   destinationName: _destinationName,
                   selectedRouteIndex: _selectedRouteIndex,

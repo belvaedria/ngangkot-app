@@ -18,6 +18,7 @@ class NavigasiRepository {
       final response = await apiClient.dio.post(
         '/navigasi/cari',
         data: request.toJson(),
+        options: Options(receiveTimeout: const Duration(seconds: 90)),
       );
 
       if (response.data is! Map) {

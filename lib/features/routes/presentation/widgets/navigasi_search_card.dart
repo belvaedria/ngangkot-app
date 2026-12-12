@@ -118,6 +118,7 @@ class NavigasiSearchCard extends StatelessWidget {
                         onClear: onClearOrigin,
                         onMapPickTap: onUseCurrentLocation,
                         isGpsButton: true,
+                        showMapButton: false,
                       ),
                       const Padding(
                         padding: EdgeInsets.only(left: 28),
@@ -363,7 +364,7 @@ class _LocationInputRow extends StatelessWidget {
             ],
           ),
         ),
-        if (isActiveField && hasText)
+        if (hasText)
           IconButton(
             tooltip: 'Hapus teks',
             visualDensity: VisualDensity.compact,

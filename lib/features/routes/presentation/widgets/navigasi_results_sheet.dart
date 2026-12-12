@@ -78,12 +78,7 @@ class NavigasiResultsSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isResultPhase =
-        hasBothEndpoints ||
-        state is NavigasiLoading ||
-        state is NavigasiSuccess ||
-        state is NavigasiEmpty ||
-        state is NavigasiError;
+    final isResultPhase = hasBothEndpoints;
 
     return DraggableScrollableSheet(
       initialChildSize: isResultPhase ? 0.44 : 0.30,
@@ -130,6 +125,7 @@ class NavigasiResultsSheet extends StatelessWidget {
   }
 
   Widget _buildBody() {
+    if (!hasBothEndpoints) return _buildInitialPanel();
     if (state is NavigasiLoading) {
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: 20),
@@ -205,7 +201,7 @@ class NavigasiResultsSheet extends StatelessWidget {
                   ),
                   SizedBox(height: 3),
                   Text(
-                    'Ketik lokasi dari Google Maps atau pilih langsung di peta.',
+                    'Gunakan tombol Pilih di peta untuk menentukan lokasi.',
                     style: TextStyle(color: _muted, fontSize: 12),
                   ),
                 ],
@@ -220,25 +216,6 @@ class NavigasiResultsSheet extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 12),
-        SizedBox(
-          width: double.infinity,
-          child: OutlinedButton.icon(
-            onPressed: onPickDestinationOnMap,
-            style: OutlinedButton.styleFrom(
-              foregroundColor: _blue,
-              side: const BorderSide(color: _line),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-              padding: const EdgeInsets.symmetric(vertical: 11),
-            ),
-            icon: const Icon(Icons.add_location_alt_outlined, size: 18),
-            label: const Text(
-              'Pilih tujuan di peta',
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-            ),
-          ),
-        ),
         const SizedBox(height: 16),
         const Text(
           'TUJUAN POPULER',

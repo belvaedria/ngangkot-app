@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:pointer_interceptor/pointer_interceptor.dart';
 
 import '../../../../core/network/api_client.dart';
 import '../../data/models/navigasi_request.dart';
@@ -35,6 +36,8 @@ class _NavigasiPageState extends State<NavigasiPage> {
   late final PlacesRepository _placesRepository;
 
   GoogleMapController? _mapController;
+  LatLng _cameraTarget = _bandung;
+  LatLng? _pendingMapPoint;
   StreamSubscription<Position>? _positionSubscription;
 
   LatLng? _origin;
@@ -353,11 +356,18 @@ class _NavigasiPageState extends State<NavigasiPage> {
       _predictions = const [];
       _predictionError = null;
 
+      _pendingMapPoint = _cameraTarget;
       _mapPickTarget = target;
     });
   }
 
   void _onMapTap(LatLng position) {
+    if (_mapPickTarget == null) return;
+    setState(() => _pendingMapPoint = position);
+    _mapController?.animateCamera(CameraUpdate.newLatLng(position));
+  }
+
+  void _confirmMapPoint(LatLng position) {
     final target = _mapPickTarget;
 
     // Abaikan ketukan biasa jika mode pemilihan
@@ -728,6 +738,10 @@ class _NavigasiPageState extends State<NavigasiPage> {
                   }
                 },
                 onTap: _onMapTap,
+                onCameraMove: (position) {
+                  _cameraTarget = position.target;
+                  if (_mapPickTarget != null) _pendingMapPoint = position.target;
+                },
 
                 myLocationEnabled: false,
                 myLocationButtonEnabled: false,
@@ -741,7 +755,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
               SafeArea(
                 child: Align(
                   alignment: Alignment.topCenter,
-                  child: NavigasiSearchCard(
+                  child: PointerInterceptor(child: NavigasiSearchCard(
                     onBack: widget.onBack,
                     originController: _originController,
                     destinationController: _destinationController,
@@ -773,15 +787,24 @@ class _NavigasiPageState extends State<NavigasiPage> {
                         setState(() => _mapPickTarget = null),
                     onSelectPrediction: _onSelectPrediction,
                     onUseCurrentLocation: _useCurrentLocationAsOrigin,
-                  ),
+                  )),
                 ),
               ),
 
+              if (_mapPickTarget != null) ...[
+                const Center(child: IgnorePointer(child: Icon(Icons.add_location_alt, size: 40, color: _blue))),
+                Positioned(left: 24, right: 24, bottom: 24,
+                  child: PointerInterceptor(child: FilledButton(
+                    onPressed: () => _confirmMapPoint(_pendingMapPoint ?? _cameraTarget),
+                    child: const Text('Konfirmasi titik lokasi'),
+                  )),
+                ),
+              ],
               if (!hideBottomSheet)
                 Positioned(
                   right: 16,
                   bottom: hasBothEndpoints ? 320 : 250,
-                  child: Column(
+                  child: PointerInterceptor(child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       if (_selectedRoute != null) ...[
@@ -804,7 +827,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
                         child: const Icon(Icons.my_location_rounded),
                       ),
                     ],
-                  ),
+                  )),
                 ),
 
               if (!hideBottomSheet)

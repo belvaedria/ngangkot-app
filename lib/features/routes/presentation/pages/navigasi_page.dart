@@ -74,7 +74,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
   final DraggableScrollableController _sheetController =
       DraggableScrollableController();
 
-  bool get _showDropdown => false;
+  bool get _showDropdown => _activeField != null && _mapPickTarget == null && _isTypingInActiveField;
 
   @override
   void initState() {
@@ -234,13 +234,33 @@ class _NavigasiPageState extends State<NavigasiPage> {
       _selectedRoute = null;
       _selectedRouteIndex = 0;
 
-      _isTypingInActiveField = false;
-      _isLoadingPredictions = false;
+      _isTypingInActiveField = value.trim().length >= 3;
+      _isLoadingPredictions = value.trim().length >= 3;
       _predictions = const [];
       _predictionError = null;
     });
 
     context.read<NavigasiBloc>().add(ResetNavigasiRequested());
+    final query = value.trim();
+    if (query.length < 3) return;
+    final token = CancelToken();
+    _autocompleteCancelToken = token;
+    _searchDebounce = Timer(const Duration(milliseconds: 500), () async {
+      try {
+        final results = await _placesRepository.autocomplete(query, cancelToken: token);
+        if (!mounted || token.isCancelled || _activeField != field) return;
+        setState(() {
+          _predictions = results;
+          _isLoadingPredictions = false;
+        });
+      } catch (_) {
+        if (!mounted || token.isCancelled || _activeField != field) return;
+        setState(() {
+          _isLoadingPredictions = false;
+          _predictionError = 'Gagal memuat lokasi. Coba lagi atau pilih di peta.';
+        });
+      }
+    });
   }
 
   Future<void> _onSelectPrediction(PlacePrediction prediction) async {
@@ -265,6 +285,8 @@ class _NavigasiPageState extends State<NavigasiPage> {
         prediction.placeId,
       );
       if (!mounted) return;
+      final currentText = targetField == NavigasiLocationField.origin ? _originController.text : _destinationController.text;
+      if (currentText != prediction.mainText || _mapPickTarget != null) return;
 
       final point = LatLng(details.lat, details.lng);
       final resolvedName = details.displayLabel.isNotEmpty

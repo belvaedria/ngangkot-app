@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -60,6 +61,8 @@ class _NavigasiPageState extends State<NavigasiPage> {
   List<PlacePrediction> _predictions = const [];
   String? _predictionError;
 
+  BitmapDescriptor? _transferIcon;
+  BitmapDescriptor? _originIcon;
   int _selectedRouteIndex = 0;
   NavigasiRoute? _selectedRoute;
 
@@ -85,6 +88,28 @@ class _NavigasiPageState extends State<NavigasiPage> {
     _destinationFocusNode.addListener(_handleFocusChange);
     context.read<NavigasiBloc>().add(ResetNavigasiRequested());
     _initializeLocation();
+    _prepareRouteIcons();
+  }
+
+  Future<BitmapDescriptor> _circleIcon(Color fill, Color outline, int size) async {
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    final center = Offset(size / 2, size / 2);
+    canvas.drawCircle(center, size / 2 - 1, Paint()..color = outline);
+    canvas.drawCircle(center, size / 2 - 4, Paint()..color = fill);
+    final picture = recorder.endRecording();
+    final image = await picture.toImage(size, size);
+    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+    image.dispose();
+    picture.dispose();
+    return BitmapDescriptor.bytes(bytes!.buffer.asUint8List(), width: size / 2, height: size / 2);
+  }
+
+  Future<void> _prepareRouteIcons() async {
+    final transfer = await _circleIcon(Colors.white, const Color(0xFF64748B), 24);
+    final origin = await _circleIcon(_blue, Colors.white, 36);
+    if (!mounted) return;
+    setState(() { _transferIcon = transfer; _originIcon = origin; });
   }
 
   @override
@@ -111,7 +136,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
         _activeField = NavigasiLocationField.origin;
       } else if (_destinationFocusNode.hasFocus) {
         _activeField = NavigasiLocationField.destination;
-      } else {
+      } else if (!_isTypingInActiveField) {
         _activeField = null;
       }
     });
@@ -247,13 +272,16 @@ class _NavigasiPageState extends State<NavigasiPage> {
     _autocompleteCancelToken = token;
     _searchDebounce = Timer(const Duration(milliseconds: 500), () async {
       try {
+        debugPrint('Places autocomplete request');
         final results = await _placesRepository.autocomplete(query, cancelToken: token);
+        debugPrint('Places autocomplete results: ${results.length}');
         if (!mounted || token.isCancelled || _activeField != field) return;
         setState(() {
           _predictions = results;
           _isLoadingPredictions = false;
         });
-      } catch (_) {
+      } catch (e) {
+        debugPrint('Places autocomplete failed: ${e is DioException ? e.response?.statusCode : e.runtimeType}');
         if (!mounted || token.isCancelled || _activeField != field) return;
         setState(() {
           _isLoadingPredictions = false;
@@ -403,19 +431,13 @@ class _NavigasiPageState extends State<NavigasiPage> {
         _isUsingCurrentLocation = false;
         _origin = position;
 
-        _originName =
-            _originController.text.trim().isNotEmpty &&
-                _originController.text != _defaultOriginLabel
-            ? _originController.text.trim()
-            : 'Titik asal pilihan';
+        _originName = 'Titik asal pilihan';
 
         _originController.text = _originName;
       } else {
         _destination = position;
 
-        _destinationName = _destinationController.text.trim().isNotEmpty
-            ? _destinationController.text.trim()
-            : 'Titik tujuan pilihan';
+        _destinationName = 'Titik tujuan pilihan';
 
         _destinationController.text = _destinationName;
       }
@@ -596,12 +618,12 @@ class _NavigasiPageState extends State<NavigasiPage> {
           polylineId: PolylineId('selected_$i'),
           points: points,
           color: segment.isWalking
-              ? const Color(0xFF475569)
+              ? const Color(0xFF80868B)
               : _parseColor(segment.trayekColor),
           width: segment.isWalking ? 5 : 7,
           zIndex: 10,
           patterns: segment.isWalking
-              ? [PatternItem.dash(12), PatternItem.gap(8)]
+              ? [PatternItem.dot, PatternItem.gap(8)]
               : const [],
           startCap: Cap.roundCap,
           endCap: Cap.roundCap,
@@ -654,7 +676,8 @@ class _NavigasiPageState extends State<NavigasiPage> {
             title: _originName.isEmpty ? _defaultOriginLabel : _originName,
             snippet: 'Lokasi awal',
           ),
-          icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueBlue),
+          anchor: const Offset(0.5, 0.5),
+          icon: _originIcon ?? BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueBlue),
         ),
       );
     }
@@ -675,38 +698,18 @@ class _NavigasiPageState extends State<NavigasiPage> {
     }
 
     final selected = _selectedRoute;
-    if (selected != null) {
-      for (var i = 0; i < selected.segments.length; i++) {
-        final segment = selected.segments[i];
-        if (!segment.isAngkot) continue;
-
-        markers.add(
-          Marker(
-            markerId: MarkerId('board_$i'),
-            position: LatLng(segment.from.lat, segment.from.lng),
-            infoWindow: InfoWindow(
-              title: 'Naik ${segment.trayekName ?? 'Angkot'}',
-              snippet: segment.from.name,
-            ),
-            icon: BitmapDescriptor.defaultMarkerWithHue(
-              BitmapDescriptor.hueGreen,
-            ),
-          ),
-        );
-
-        markers.add(
-          Marker(
-            markerId: MarkerId('alight_$i'),
-            position: LatLng(segment.to.lat, segment.to.lng),
-            infoWindow: InfoWindow(
-              title: 'Turun dari ${segment.trayekName ?? 'Angkot'}',
-              snippet: segment.to.name,
-            ),
-            icon: BitmapDescriptor.defaultMarkerWithHue(
-              BitmapDescriptor.hueOrange,
-            ),
-          ),
-        );
+    if (selected != null && _transferIcon != null) {
+      for (var i = 1; i < selected.segments.length; i++) {
+        final previous = selected.segments[i - 1];
+        final next = selected.segments[i];
+        if (!previous.isAngkot && !next.isAngkot) continue;
+        markers.add(Marker(
+          markerId: MarkerId('transfer_$i'),
+          position: LatLng(next.from.lat, next.from.lng),
+          anchor: const Offset(0.5, 0.5),
+          icon: _transferIcon!,
+          infoWindow: InfoWindow(title: next.from.name),
+        ));
       }
     }
 

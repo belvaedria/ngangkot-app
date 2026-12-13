@@ -197,9 +197,6 @@ class NavigasiSearchCard extends StatelessWidget {
               isUsingCurrentLocation: isUsingCurrentLocation,
               onSelectPrediction: onSelectPrediction,
               onUseCurrentLocation: onUseCurrentLocation,
-              onPickOnMap: activeField == NavigasiLocationField.origin
-                  ? onToggleMapPickOrigin
-                  : onToggleMapPickDestination,
             ),
           ] else if (mapPickTarget != null) ...[
             const SizedBox(height: 8),
@@ -330,7 +327,6 @@ class _SuggestionsDropdown extends StatelessWidget {
     required this.isUsingCurrentLocation,
     required this.onSelectPrediction,
     required this.onUseCurrentLocation,
-    required this.onPickOnMap,
   });
 
   final NavigasiLocationField? activeField;
@@ -340,7 +336,6 @@ class _SuggestionsDropdown extends StatelessWidget {
   final bool isUsingCurrentLocation;
   final ValueChanged<PlacePrediction> onSelectPrediction;
   final VoidCallback onUseCurrentLocation;
-  final VoidCallback onPickOnMap;
 
   @override
   Widget build(BuildContext context) {
@@ -489,32 +484,6 @@ class _SuggestionsDropdown extends StatelessWidget {
                       ),
                   ],
                 ),
-              ),
-              const Divider(height: 1, color: NavigasiSearchCard._line),
-              ListTile(
-                dense: true,
-                leading: const Icon(
-                  Icons.add_location_alt_outlined,
-                  size: 18,
-                  color: NavigasiSearchCard._blue,
-                ),
-                title: const Text(
-                  'Pilih langsung di peta',
-                  style: TextStyle(
-                    color: NavigasiSearchCard._blue,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                trailing: const Text(
-                  'Google Maps',
-                  style: TextStyle(
-                    color: NavigasiSearchCard._muted,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                onTap: onPickOnMap,
               ),
             ],
           ),

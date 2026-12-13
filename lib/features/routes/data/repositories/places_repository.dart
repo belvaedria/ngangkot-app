@@ -9,7 +9,7 @@ class PlacesRepository {
   Future<List<PlacePrediction>> autocomplete(String query, {CancelToken? cancelToken}) async {
     if (query.trim().length < 3) return [];
     final response = await apiClient.dio.get('/places/search',
-      queryParameters: {'q': query.trim()}, cancelToken: cancelToken);
+      queryParameters: {'q': query.trim()}, cancelToken: cancelToken, options: Options(receiveTimeout: const Duration(seconds: 60)));
     final data = response.data['data'] as List;
     return data.map((p) => PlacePrediction(
       placeId: p['place_id'] as String,
@@ -20,7 +20,7 @@ class PlacesRepository {
   }
 
   Future<PlaceDetails> getPlaceDetails(String placeId) async {
-    final response = await apiClient.dio.get('/places/detail', queryParameters: {'place_id': placeId});
+    final response = await apiClient.dio.get('/places/detail', queryParameters: {'place_id': placeId}, options: Options(receiveTimeout: const Duration(seconds: 60)));
     final data = Map<String, dynamic>.from(response.data['data'] as Map);
     data['formatted_address'] = data['address'];
     return PlaceDetails.fromJson(data);

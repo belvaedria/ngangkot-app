@@ -201,16 +201,20 @@ class _AppShellState extends State<AppShell> {
               children: [
                 Positioned.fill(child: _currentPage()),
                 Positioned(
-                  top: MediaQuery.paddingOf(context).top + 12,
+                  top: MediaQuery.paddingOf(context).top + 14,
                   left: 20,
                   child: Material(
-                    color: Theme.of(context).colorScheme.surface,
-                    elevation: 2,
-                    shape: const CircleBorder(),
-                    child: IconButton(
-                      tooltip: 'Buka menu',
-                      onPressed: _openDrawer,
-                      icon: const Icon(Icons.menu_rounded),
+                    color: Theme.of(context).cardColor,
+                    borderRadius: BorderRadius.circular(13),
+                    child: InkWell(
+                      onTap: _openDrawer,
+                      borderRadius: BorderRadius.circular(13),
+                      child: const SizedBox(
+                        width: 46,
+                        height: 46,
+                        child: Icon(Icons.menu_rounded,
+                          color: Color(0xFF102A43), size: 25),
+                      ),
                     ),
                   ),
                 ),

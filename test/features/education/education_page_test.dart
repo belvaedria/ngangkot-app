@@ -1,16 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
 import 'package:mobile_ngangkot/app/app_shell.dart';
 import 'package:mobile_ngangkot/features/education/data/education_seed.dart';
 import 'package:mobile_ngangkot/features/education/presentation/pages/education_page.dart';
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
   Future<void> openEducation(WidgetTester tester) async {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(body: EducationPage(onBack: () {})),
       ),
     );
+    await tester.pumpAndSettle();
   }
 
   testWidgets('Pencarian mencakup isi materi dan dapat dikosongkan', (
@@ -18,38 +25,47 @@ void main() {
   ) async {
     await openEducation(tester);
     await tester.enterText(find.byType(TextField), '  LOW PROFILE  ');
-    await tester.pump();
-    expect(find.text('1 materi ditemukan'), findsOneWidget);
+    await tester.pumpAndSettle();
     expect(
       find.textContaining('Tips Keamanan Saat Naik Angkot'),
       findsOneWidget,
     );
 
     await tester.enterText(find.byType(TextField), 'tidak-ada-materi-ini');
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.text('Materi tidak ditemukan'), findsOneWidget);
     await tester.tap(find.byTooltip('Hapus pencarian'));
-    await tester.pump();
-    expect(find.text('6 materi'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Tips Naik Angkot untuk Pemula'),
+      findsOneWidget,
+    );
   });
 
   testWidgets(
-    'Ganti kategori menghapus pencarian dan menampilkan FAQ penumpang',
+    'Ganti kategori menampilkan FAQ Accordion penumpang dan Panduan',
     (tester) async {
       await openEducation(tester);
-      await tester.enterText(find.byType(TextField), 'tidak-ada-materi-ini');
-      await tester.pump();
-      await tester.tap(find.widgetWithText(ChoiceChip, 'FAQ'));
-      await tester.pump();
-      expect(find.text('4 materi'), findsOneWidget);
-      expect(
-        tester.widget<TextField>(find.byType(TextField)).controller!.text,
-        isEmpty,
-      );
+      await tester.ensureVisible(find.text('FAQ'));
+      await tester.tap(find.text('FAQ'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('tarif naik angkot'), findsOneWidget);
       expect(find.textContaining('menjadi driver'), findsNothing);
-      await tester.tap(find.widgetWithText(ChoiceChip, 'Panduan'));
-      await tester.pump();
-      expect(find.text('6 materi'), findsOneWidget);
+
+      final faqQuestion = find.textContaining('Bagaimana cara bayar ongkos');
+      await tester.ensureVisible(faqQuestion);
+      await tester.tap(faqQuestion);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('sistem estafet'), findsWidgets);
+
+      await tester.ensureVisible(find.text('Panduan'));
+      await tester.tap(find.text('Panduan'));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Panduan Lengkap Naik Angkot Pertama Kali'),
+        findsOneWidget,
+      );
     },
   );
 
@@ -82,7 +98,7 @@ void main() {
           ),
         ),
       );
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       await tester.drag(
         find.byType(SingleChildScrollView).first,

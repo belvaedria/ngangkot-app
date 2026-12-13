@@ -180,6 +180,7 @@ class _AppShellState extends State<AppShell> {
 
     final hideGlobalAppBar =
         _selectedPage == AppPage.beranda ||
+        _selectedPage == AppPage.profil ||
         _selectedPage == AppPage.trayek ||
         _selectedPage == AppPage.navigasi ||
         _selectedPage == AppPage.edukasi;
@@ -195,7 +196,27 @@ class _AppShellState extends State<AppShell> {
               ),
             ),
       drawer: Drawer(child: SafeArea(child: _buildDrawer())),
-      body: _currentPage(),
+      body: _selectedPage == AppPage.profil
+          ? Stack(
+              children: [
+                Positioned.fill(child: _currentPage()),
+                Positioned(
+                  top: MediaQuery.paddingOf(context).top + 12,
+                  left: 20,
+                  child: Material(
+                    color: Theme.of(context).colorScheme.surface,
+                    elevation: 2,
+                    shape: const CircleBorder(),
+                    child: IconButton(
+                      tooltip: 'Buka menu',
+                      onPressed: _openDrawer,
+                      icon: const Icon(Icons.menu_rounded),
+                    ),
+                  ),
+                ),
+              ],
+            )
+          : _currentPage(),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedPage == AppPage.profil ? 1 : 0,
         onDestinationSelected: (index) {

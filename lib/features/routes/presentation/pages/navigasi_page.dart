@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:dio/dio.dart';
@@ -281,7 +282,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
           _isLoadingPredictions = false;
         });
       } catch (e) {
-        debugPrint('Places autocomplete failed: ${e is DioException ? e.response?.statusCode : e.runtimeType}');
+        debugPrint('Places autocomplete failed: ${e is DioException ? '${e.type}: ${e.message} (HTTP ${e.response?.statusCode})' : e.runtimeType}');
         if (!mounted || token.isCancelled || _activeField != field) return;
         setState(() {
           _isLoadingPredictions = false;
@@ -584,27 +585,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
   Set<Polyline> _buildPolylines(List<NavigasiRoute> allRoutes) {
     final result = <Polyline>{};
 
-    // Gambar rute alternatif secara samar di belakang rute terpilih.
-    for (var rIdx = 0; rIdx < allRoutes.length; rIdx++) {
-      if (rIdx == _selectedRouteIndex) continue;
-      final route = allRoutes[rIdx];
-      for (var sIdx = 0; sIdx < route.segments.length; sIdx++) {
-        final segment = route.segments[sIdx];
-        final points = _extractPoints(segment.geojsonFeature);
-        if (points.length < 2) continue;
-
-        result.add(
-          Polyline(
-            polylineId: PolylineId('alt_${rIdx}_$sIdx'),
-            points: points,
-            color: const Color(0xFF64748B).withValues(alpha: 0.25),
-            width: 4,
-            zIndex: 1,
-          ),
-        );
-      }
-    }
-
+    // Render only the selected route to avoid misleading overlapping lines.
     final selected = _selectedRoute;
     if (selected == null) return result;
 
@@ -613,24 +594,70 @@ class _NavigasiPageState extends State<NavigasiPage> {
       final points = _extractPoints(segment.geojsonFeature);
       if (points.length < 2) continue;
 
-      result.add(
-        Polyline(
+      if (segment.isWalking) {
+        final dashes = _walkingDashes(points);
+        for (var j = 0; j < dashes.length; j++) {
+          result.add(Polyline(
+            polylineId: PolylineId('walk_${i}_$j'),
+            points: dashes[j],
+            color: const Color(0xFF80868B),
+            width: 5,
+            zIndex: 20,
+            startCap: Cap.roundCap,
+            endCap: Cap.roundCap,
+          ));
+        }
+      } else {
+        result.add(Polyline(
           polylineId: PolylineId('selected_$i'),
           points: points,
-          color: segment.isWalking
-              ? const Color(0xFF80868B)
-              : _parseColor(segment.trayekColor),
-          width: segment.isWalking ? 5 : 7,
+          color: _parseColor(segment.trayekColor),
+          width: 7,
           zIndex: 10,
-          patterns: segment.isWalking
-              ? [PatternItem.dot, PatternItem.gap(8)]
-              : const [],
           startCap: Cap.roundCap,
           endCap: Cap.roundCap,
-        ),
-      );
+        ));
+      }
     }
 
+    return result;
+  }
+
+  // Split walking geometry into real gaps, supported on web and mobile.
+  List<List<LatLng>> _walkingDashes(List<LatLng> points) {
+    final result = <List<LatLng>>[];
+    const dash = 8.0;
+    const gap = 12.0;
+    var remaining = dash;
+    var drawing = true;
+    var current = <LatLng>[points.first];
+    for (var i = 1; i < points.length; i++) {
+      final a = points[i - 1];
+      final b = points[i];
+      final length = Geolocator.distanceBetween(
+        a.latitude, a.longitude, b.latitude, b.longitude,
+      );
+      if (!length.isFinite || length < 0.001) continue;
+      var offset = 0.0;
+      while (offset < length - 0.000001) {
+        final step = math.min(remaining, length - offset);
+        offset += step;
+        final t = offset / length;
+        final point = LatLng(
+          a.latitude + (b.latitude - a.latitude) * t,
+          a.longitude + (b.longitude - a.longitude) * t,
+        );
+        if (drawing) current.add(point);
+        remaining -= step;
+        if (remaining <= 0.000001) {
+          if (drawing && current.length > 1) result.add(current);
+          drawing = !drawing;
+          remaining = drawing ? dash : gap;
+          current = drawing ? <LatLng>[point] : <LatLng>[];
+        }
+      }
+    }
+    if (drawing && current.length > 1) result.add(current);
     return result;
   }
 

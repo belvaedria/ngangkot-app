@@ -26,9 +26,9 @@ class PlacesRepository {
     return PlaceDetails.fromJson(data);
   }
 
-  Future<String?> reverseGeocode(double lat, double lng) async {
+  Future<String?> reverseGeocode(double lat, double lng, {CancelToken? cancelToken}) async {
     try {
-      final response = await apiClient.dio.get('/places/reverse', queryParameters: {'lat': lat, 'lng': lng});
+      final response = await apiClient.dio.get('/places/reverse', queryParameters: {'lat': lat, 'lng': lng}, cancelToken: cancelToken, options: Options(receiveTimeout: const Duration(seconds: 20)));
       final payload = response.data;
       if (payload is Map) {
         final data = payload['data'] is Map ? payload['data'] as Map : payload;

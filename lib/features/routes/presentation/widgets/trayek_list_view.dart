@@ -61,11 +61,11 @@ class TrayekListView extends StatelessWidget {
                   ),
                   leading: CircleAvatar(
                     backgroundColor: Color(
-                      int.parse(trayek.warnaAngkot.replaceFirst('#', '0xFF')),
+                      0xFF000000 | (int.tryParse(trayek.warnaAngkot.replaceFirst('#', ''), radix: 16) ?? 0x2563EB),
                     ),
-                    child: const Icon(
-                      Icons.directions_bus,
-                      color: Colors.white,
+                    child: Text(
+                      trayek.kodeTrayek.length >= 2 ? trayek.kodeTrayek.substring(trayek.kodeTrayek.length - 2) : trayek.kodeTrayek,
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                     ),
                   ),
                   title: Text(

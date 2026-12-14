@@ -1,7 +1,8 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:pointer_interceptor/pointer_interceptor.dart';
+import '../maps/route_map_view.dart';
 
 import '../../data/models/trayek_model.dart';
 import '../bloc/last_viewed_trayek_bloc.dart';
@@ -176,7 +177,6 @@ class _MapPreview extends StatelessWidget {
 
   final VoidCallback onTap;
 
-  static const LatLng _bandung = LatLng(-6.914744, 107.609810);
 
   @override
   Widget build(BuildContext context) {
@@ -188,26 +188,11 @@ class _MapPreview extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            const GoogleMap(
-              initialCameraPosition: CameraPosition(
-                target: _bandung,
-                zoom: 12.8,
-              ),
-              mapType: MapType.normal,
-              myLocationEnabled: false,
-              myLocationButtonEnabled: false,
-              zoomControlsEnabled: false,
-              compassEnabled: false,
-              mapToolbarEnabled: false,
-              scrollGesturesEnabled: false,
-              zoomGesturesEnabled: false,
-              rotateGesturesEnabled: false,
-              tiltGesturesEnabled: false,
-            ),
+            const NearbyAngkotMap(preview: true),
             Positioned(
               left: 12,
               bottom: 12,
-              child: Material(
+              child: PointerInterceptor(child: Material(
                 color: Colors.white.withValues(alpha: 0.96),
                 borderRadius: BorderRadius.circular(12),
                 elevation: 2,
@@ -240,7 +225,7 @@ class _MapPreview extends StatelessWidget {
                     ),
                   ),
                 ),
-              ),
+              )),
             ),
           ],
         ),

@@ -56,6 +56,13 @@ class _NavigasiPageState extends State<NavigasiPage> {
   NavigasiLocationField? _mapPickTarget;
   bool _isTypingInActiveField = false;
 
+  final Map<NavigasiLocationField, int> _locationVersions = {};
+  final Set<NavigasiLocationField> _resolvingFields = {};
+  int _invalidateLocation(NavigasiLocationField field) {
+    _resolvingFields.remove(field);
+    return _locationVersions[field] = (_locationVersions[field] ?? 0) + 1;
+  }
+
   Timer? _searchDebounce;
   CancelToken? _autocompleteCancelToken;
   bool _isLoadingPredictions = false;
@@ -240,6 +247,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
   }
 
   void _onFieldChanged(NavigasiLocationField field, String value) {
+    _invalidateLocation(field);
     _searchDebounce?.cancel();
     _autocompleteCancelToken?.cancel();
 
@@ -296,6 +304,8 @@ class _NavigasiPageState extends State<NavigasiPage> {
     final targetField = _activeField;
     if (targetField == null) return;
 
+    final version = _invalidateLocation(targetField);
+    _resolvingFields.add(targetField);
     _dismissDropdown();
 
     setState(() {
@@ -313,7 +323,8 @@ class _NavigasiPageState extends State<NavigasiPage> {
       final details = await _placesRepository.getPlaceDetails(
         prediction.placeId,
       );
-      if (!mounted) return;
+      if (!mounted || _locationVersions[targetField] != version) return;
+      _resolvingFields.remove(targetField);
       final currentText = targetField == NavigasiLocationField.origin ? _originController.text : _destinationController.text;
       if (currentText != prediction.mainText || _mapPickTarget != null) return;
 
@@ -342,12 +353,14 @@ class _NavigasiPageState extends State<NavigasiPage> {
 
       _searchIfReady();
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || _locationVersions[targetField] != version) return;
+      _resolvingFields.remove(targetField);
       _showMessage(e.toString().replaceFirst('Exception: ', ''));
     }
   }
 
   Future<void> _useCurrentLocationAsOrigin() async {
+    _invalidateLocation(NavigasiLocationField.origin);
     _dismissDropdown();
 
     setState(() {
@@ -368,6 +381,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
   }
 
   void _clearField(NavigasiLocationField field) {
+    _invalidateLocation(field);
     _searchDebounce?.cancel();
     _autocompleteCancelToken?.cancel();
 
@@ -418,12 +432,14 @@ class _NavigasiPageState extends State<NavigasiPage> {
     _mapController?.animateCamera(CameraUpdate.newLatLng(position));
   }
 
-  void _confirmMapPoint(LatLng position) {
+  Future<void> _confirmMapPoint(LatLng position) async {
     final target = _mapPickTarget;
 
     // Abaikan ketukan biasa jika mode pemilihan
     // lokasi belum diaktifkan.
     if (target == null) return;
+    final version = _invalidateLocation(target);
+    _resolvingFields.add(target);
 
     FocusManager.instance.primaryFocus?.unfocus();
 
@@ -432,13 +448,13 @@ class _NavigasiPageState extends State<NavigasiPage> {
         _isUsingCurrentLocation = false;
         _origin = position;
 
-        _originName = 'Titik asal pilihan';
+        _originName = 'Mengidentifikasi lokasi...';
 
         _originController.text = _originName;
       } else {
         _destination = position;
 
-        _destinationName = 'Titik tujuan pilihan';
+        _destinationName = 'Mengidentifikasi lokasi...';
 
         _destinationController.text = _destinationName;
       }
@@ -452,10 +468,26 @@ class _NavigasiPageState extends State<NavigasiPage> {
 
     context.read<NavigasiBloc>().add(ResetNavigasiRequested());
 
+    final name = await _placesRepository.reverseGeocode(position.latitude, position.longitude);
+    if (!mounted || _locationVersions[target] != version) return;
+    _resolvingFields.remove(target);
+    final label = name != null && name.trim().isNotEmpty
+        ? name.trim()
+        : 'Titik ${position.latitude.toStringAsFixed(5)}, ${position.longitude.toStringAsFixed(5)}';
+    setState(() {
+      if (target == NavigasiLocationField.origin) {
+        _originName = label;
+        _originController.text = label;
+      } else {
+        _destinationName = label;
+        _destinationController.text = label;
+      }
+    });
     _searchIfReady();
   }
 
   void _selectPopularDestination(PopularDestination dest) {
+    _invalidateLocation(NavigasiLocationField.destination);
     _dismissDropdown();
     setState(() {
       _mapPickTarget = null;
@@ -477,7 +509,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
   }
 
   void _searchIfReady() {
-    if (!mounted || _mapPickTarget != null || _origin == null || _destination == null) return;
+    if (!mounted || _mapPickTarget != null || _resolvingFields.isNotEmpty || _origin == null || _destination == null) return;
 
     final distanceMeters = Geolocator.distanceBetween(
       _origin!.latitude,

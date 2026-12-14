@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import '../../../../core/network/api_client.dart';
@@ -28,6 +29,45 @@ class _RouteMapViewState extends State<RouteMapView> {
   bool _fetching = false;
   Set<Marker> _liveMarkers = {};
   DateTime? _lastSuccess;
+  final Map<int, BitmapDescriptor> _vehicleIcons = {};
+
+  Color get _routeColor => Color(0xFF000000 | (int.tryParse(
+    widget.trayek.warnaAngkot.replaceFirst('#', ''), radix: 16,
+  ) ?? 0x2563EB));
+
+  Future<BitmapDescriptor> _vehicleIcon(Color color) async {
+    final key = color.value;
+    final cached = _vehicleIcons[key];
+    if (cached != null) return cached;
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    canvas.scale(2);
+    canvas.drawCircle(const Offset(18, 18), 17, Paint()..color = Colors.white);
+    canvas.drawCircle(const Offset(18, 18), 15, Paint()..color = color);
+    final white = Paint()..color = Colors.white;
+    final ink = Paint()..color = color;
+    canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(9, 8, 18, 18), const Radius.circular(4)), white);
+    canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(11, 11, 14, 7), const Radius.circular(1)), ink);
+    canvas.drawCircle(const Offset(13, 22), 1.5, ink);
+    canvas.drawCircle(const Offset(23, 22), 1.5, ink);
+    canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(10, 24, 4, 5), const Radius.circular(1)), white);
+    canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(22, 24, 4, 5), const Radius.circular(1)), white);
+    final picture = recorder.endRecording();
+    final image = await picture.toImage(72, 72);
+    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+    image.dispose();
+    picture.dispose();
+    final icon = BitmapDescriptor.bytes(bytes!.buffer.asUint8List(), width: 36, height: 36);
+    _vehicleIcons[key] = icon;
+    return icon;
+  }
+
+  String _lastUpdate(dynamic value) {
+    final parsed = DateTime.tryParse('$value');
+    if (parsed == null) return 'Waktu pembaruan tidak tersedia';
+    final wib = parsed.toUtc().add(const Duration(hours: 7));
+    return 'Live • ${wib.hour.toString().padLeft(2, '0')}:${wib.minute.toString().padLeft(2, '0')} WIB';
+  }
 
   @override
   void initState() {
@@ -46,6 +86,8 @@ class _RouteMapViewState extends State<RouteMapView> {
     try {
       final response = await _api.dio.get('/trayek/${Uri.encodeComponent(kode)}/angkot-aktif');
       final markers = <Marker>{};
+      final icon = await _vehicleIcon(_routeColor);
+      final number = kode.length >= 2 ? kode.substring(kode.length - 2) : kode;
       for (final item in response.data as List) {
         final lat = double.tryParse('${item['lat_sekarang']}');
         final lng = double.tryParse('${item['lng_sekarang']}');
@@ -53,8 +95,9 @@ class _RouteMapViewState extends State<RouteMapView> {
         markers.add(Marker(
           markerId: MarkerId('angkot-${item['id']}'),
           position: LatLng(lat, lng),
-          icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueGreen),
-          infoWindow: InfoWindow(title: '${item['plat_nomor']}', snippet: 'Angkot aktif'),
+          icon: icon,
+          anchor: const Offset(0.5, 0.5),
+          infoWindow: InfoWindow(title: '$number • ${item['plat_nomor']}', snippet: _lastUpdate(item['updated_at'])),
         ));
       }
       if (!mounted || kode != widget.trayek.kodeTrayek) return;

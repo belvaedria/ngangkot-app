@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../features/routes/presentation/maps/route_map_view.dart';
 import '../features/education/presentation/pages/education_page.dart';
 
 import '../features/routes/presentation/pages/trayek_page.dart';
@@ -108,8 +109,8 @@ class _AppShellState extends State<AppShell> {
     }
 
     if (page == AppPage.sekitar) {
-      _showMessage('Fitur angkot sekitar akan hadir.');
       _closeDrawerIfNeeded();
+      setState(() => _selectedPage = page);
       return;
     }
 
@@ -157,8 +158,9 @@ class _AppShellState extends State<AppShell> {
         return NavigasiPage(onBack: () => _selectPage(AppPage.beranda));
       case AppPage.edukasi:
         return EducationPage(onBack: () => _selectPage(AppPage.beranda));
-      case AppPage.favorit:
       case AppPage.sekitar:
+        return NearbyAngkotMap(onBack: () => _selectPage(AppPage.beranda));
+      case AppPage.favorit:
       case AppPage.laporan:
         return widget.homePageBuilder(_homeActions);
     }
@@ -166,6 +168,9 @@ class _AppShellState extends State<AppShell> {
 
   @override
   Widget build(BuildContext context) {
+    if (_selectedPage == AppPage.sekitar) {
+      return Scaffold(body: _currentPage());
+    }
     if (_isTabletOrLarger) {
       return Scaffold(
         body: Row(

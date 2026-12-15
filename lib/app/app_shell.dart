@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../features/routes/presentation/maps/route_map_view.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../features/auth/data/models/auth_user.dart';
 import '../features/auth/presentation/cubit/auth_cubit.dart';
@@ -113,8 +114,8 @@ class _AppShellState extends State<AppShell> {
     }
 
     if (page == AppPage.sekitar) {
-      _showMessage('Fitur angkot sekitar akan hadir.');
       _closeDrawerIfNeeded();
+      setState(() => _selectedPage = page);
       return;
     }
 
@@ -299,6 +300,8 @@ class _AppShellState extends State<AppShell> {
         return NavigasiPage(onBack: () => _selectPage(AppPage.beranda));
       case AppPage.edukasi:
         return EducationPage(onBack: () => _selectPage(AppPage.beranda));
+      case AppPage.sekitar:
+        return NearbyAngkotMap(onBack: () => _selectPage(AppPage.beranda));
       case AppPage.laporan:
         return LaporanPage(onBack: () => _selectPage(AppPage.beranda));
       case AppPage.favorit:
@@ -309,6 +312,9 @@ class _AppShellState extends State<AppShell> {
 
   @override
   Widget build(BuildContext context) {
+    if (_selectedPage == AppPage.sekitar) {
+      return Scaffold(body: _currentPage());
+    }
     if (_isTabletOrLarger) {
       return Scaffold(
         body: Row(
@@ -323,6 +329,7 @@ class _AppShellState extends State<AppShell> {
 
     final hideGlobalAppBar =
         _selectedPage == AppPage.beranda ||
+        _selectedPage == AppPage.profil ||
         _selectedPage == AppPage.trayek ||
         _selectedPage == AppPage.navigasi ||
         _selectedPage == AppPage.edukasi ||
@@ -339,7 +346,31 @@ class _AppShellState extends State<AppShell> {
               ),
             ),
       drawer: Drawer(child: SafeArea(child: _buildDrawer())),
-      body: _currentPage(),
+      body: _selectedPage == AppPage.profil
+          ? Stack(
+              children: [
+                Positioned.fill(child: _currentPage()),
+                Positioned(
+                  top: MediaQuery.paddingOf(context).top + 14,
+                  left: 20,
+                  child: Material(
+                    color: Theme.of(context).cardColor,
+                    borderRadius: BorderRadius.circular(13),
+                    child: InkWell(
+                      onTap: _openDrawer,
+                      borderRadius: BorderRadius.circular(13),
+                      child: const SizedBox(
+                        width: 46,
+                        height: 46,
+                        child: Icon(Icons.menu_rounded,
+                          color: Color(0xFF102A43), size: 25),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            )
+          : _currentPage(),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedPage == AppPage.profil ? 1 : 0,
         onDestinationSelected: (index) {

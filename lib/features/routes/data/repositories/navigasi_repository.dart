@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../../../core/network/api_client.dart';
 import '../models/navigasi_request.dart';
@@ -18,12 +19,21 @@ class NavigasiRepository {
       final response = await apiClient.dio.post(
         '/navigasi/cari',
         data: request.toJson(),
+        options: Options(receiveTimeout: const Duration(seconds: 90)),
       );
 
       if (response.data is! Map) {
         throw const FormatException(
           'Format respons navigasi tidak sesuai.',
         );
+      }
+
+      if (kDebugMode) {
+        final body = response.data as Map;
+        final data = body['data'];
+        final routes = data is Map ? data['routes'] : null;
+        debugPrint('Navigasi HTTP ${response.statusCode}: ${response.realUri}');
+        debugPrint('Navigasi API: success=${body['success']}, message=${body['message']}, routes=${routes is List ? routes.length : routes.runtimeType}');
       }
 
       final result = NavigasiResponse.fromJson(

@@ -96,7 +96,7 @@ class NgangkotApp extends StatelessWidget {
                 onOpenEducation: actions.openEducation,
                 onOpenMenu: actions.openMenu,
               ),
-              profilePage: const _ProfilePlaceholder(),
+              profilePage: const _ProfilePage(),
               themeMode: state.themeMode,
               onThemeChanged: (mode) {
                 context.read<ThemeBloc>().add(ThemeModeChanged(mode));
@@ -110,11 +110,106 @@ class NgangkotApp extends StatelessWidget {
   }
 }
 
-class _ProfilePlaceholder extends StatelessWidget {
-  const _ProfilePlaceholder();
+class _ProfilePage extends StatelessWidget {
+  const _ProfilePage();
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(body: Center(child: Text('Profil')));
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return SafeArea(
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 76, 20, 24),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: const Color(0xFF103D7A),
+              borderRadius: BorderRadius.circular(24),
+            ),
+            child: Column(
+              children: [
+                Container(
+                  width: 64,
+                  height: 64,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.12),
+                    border: Border.all(color: Colors.white24),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: const Icon(Icons.person_outline_rounded,
+                      color: Colors.white, size: 32),
+                ),
+                const SizedBox(height: 18),
+                Text('Halo, Wargi Bandung!',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.titleLarge?.copyWith(color: Colors.white)),
+                const SizedBox(height: 10),
+                const Text(
+                  'Masuk untuk menyimpan perjalanan dan trayek favoritmu.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Color(0xFFDCEAFF)),
+                ),
+                const SizedBox(height: 24),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFFA3C8FA),
+                      foregroundColor: const Color(0xFF103D7A),
+                      padding: const EdgeInsets.symmetric(vertical: 15),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Fitur akun belum tersedia.')),
+                    ),
+                    child: const Text('Masuk atau daftar'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 18),
+          Card(
+            margin: EdgeInsets.zero,
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+              side: BorderSide(color: colors.outlineVariant),
+            ),
+            child: Column(
+              children: [
+                ListTile(
+                  leading: Icon(Icons.history_rounded, color: colors.primary),
+                  title: const Text('Riwayat perjalanan'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (context) => Scaffold(
+                      appBar: AppBar(title: const Text('Riwayat perjalanan')),
+                      body: const Center(child: Text('Belum ada riwayat perjalanan.')),
+                    ),
+                  )),
+                ),
+                const Divider(height: 1, indent: 16, endIndent: 16),
+                ListTile(
+                  leading: Icon(Icons.info_outline_rounded, color: colors.primary),
+                  title: const Text('Tentang aplikasi'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => showAboutDialog(
+                    context: context,
+                    applicationName: 'Ngangkot',
+                    children: const [
+                      Text('Aplikasi informasi dan navigasi angkot Bandung.'),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

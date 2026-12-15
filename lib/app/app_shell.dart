@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
 import '../features/routes/presentation/maps/route_map_view.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import '../features/auth/data/models/auth_user.dart';
+import '../features/auth/presentation/cubit/auth_cubit.dart';
+import '../features/auth/presentation/pages/login_page.dart';
 import '../features/education/presentation/pages/education_page.dart';
+import '../features/laporan/presentation/pages/laporan_page.dart';
 
 import '../features/routes/presentation/pages/trayek_page.dart';
 import '../features/routes/presentation/pages/navigasi_page.dart';
@@ -90,7 +95,7 @@ class _AppShellState extends State<AppShell> {
     openRoutes: () => _selectPage(AppPage.trayek),
     openJourney: () => _selectPage(AppPage.navigasi),
     openAngkotSekitar: () => _selectPage(AppPage.sekitar),
-    loginRequired: _showLoginDialog,
+    loginRequired: _handleHomeLaporanAction,
     openEducation: () => _selectPage(AppPage.edukasi),
     openMenu: _openDrawer,
   );
@@ -102,7 +107,7 @@ class _AppShellState extends State<AppShell> {
   }
 
   void _selectPage(AppPage page) {
-    if (page == AppPage.favorit || page == AppPage.laporan) {
+    if (page == AppPage.favorit) {
       _showLoginDialog();
       _closeDrawerIfNeeded();
       return;
@@ -130,19 +135,156 @@ class _AppShellState extends State<AppShell> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  void _showLoginDialog() {
+  void _handleHomeLaporanAction() {
+    AuthCubit? authCubit;
+    try {
+      authCubit = context.read<AuthCubit>();
+    } on ProviderNotFoundException {
+      authCubit = null;
+    }
+
+    if (authCubit?.state.isAuthenticated == true) {
+      _selectPage(AppPage.laporan);
+      return;
+    }
+
+    _showLoginDialog(openLaporanOnSuccess: true);
+  }
+
+  void _showLoginDialog({bool openLaporanOnSuccess = false}) {
+    AuthCubit? authCubit;
+    try {
+      authCubit = context.read<AuthCubit>();
+    } on ProviderNotFoundException {
+      authCubit = null;
+    }
+
     showDialog<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Login diperlukan'),
-        content: const Text('Silakan login untuk menggunakan fitur ini.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Nanti'),
+      builder: (dialogContext) {
+        final theme = Theme.of(dialogContext);
+        final isDark = theme.brightness == Brightness.dark;
+        final cardBg = isDark ? const Color(0xFF1E293B) : Colors.white;
+        final border =
+            isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+        final textPrimary =
+            isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
+        final textSecondary =
+            isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+        final iconBg = isDark
+            ? const Color(0xFF1E3A8A).withValues(alpha: .45)
+            : const Color(0xFFEFF6FF);
+
+        return Dialog(
+          backgroundColor: cardBg,
+          surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+            side: BorderSide(color: border),
           ),
-        ],
-      ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 380),
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 54,
+                    height: 54,
+                    decoration: BoxDecoration(
+                      color: iconBg,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: const Icon(
+                      Icons.lock_person_rounded,
+                      color: _blue,
+                      size: 28,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Login Diperlukan',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Silakan masuk dengan akun Ngangkot kamu untuk menggunakan fitur ini.',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: textSecondary,
+                      height: 1.5,
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => Navigator.pop(dialogContext),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: textSecondary,
+                            side: BorderSide(color: border),
+                            minimumSize: const Size(0, 46),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          child: const Text(
+                            'Nanti',
+                            style: TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      ),
+                      if (authCubit != null) ...[
+                        const SizedBox(width: 10),
+                        Expanded(
+                          flex: 2,
+                          child: FilledButton(
+                            onPressed: () async {
+                              Navigator.pop(dialogContext);
+                              final loggedIn = await Navigator.of(context)
+                                  .push<bool>(
+                                    MaterialPageRoute(
+                                      builder: (_) => BlocProvider.value(
+                                        value: authCubit!,
+                                        child: const LoginPage(),
+                                      ),
+                                    ),
+                                  );
+                              if (loggedIn == true &&
+                                  mounted &&
+                                  openLaporanOnSuccess) {
+                                _selectPage(AppPage.laporan);
+                              }
+                            },
+                            style: FilledButton.styleFrom(
+                              backgroundColor: _blue,
+                              foregroundColor: Colors.white,
+                              minimumSize: const Size(0, 46),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                            child: const Text(
+                              'Masuk / Daftar',
+                              style: TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -160,8 +302,10 @@ class _AppShellState extends State<AppShell> {
         return EducationPage(onBack: () => _selectPage(AppPage.beranda));
       case AppPage.sekitar:
         return NearbyAngkotMap(onBack: () => _selectPage(AppPage.beranda));
-      case AppPage.favorit:
       case AppPage.laporan:
+        return LaporanPage(onBack: () => _selectPage(AppPage.beranda));
+      case AppPage.favorit:
+      case AppPage.sekitar:
         return widget.homePageBuilder(_homeActions);
     }
   }
@@ -188,7 +332,8 @@ class _AppShellState extends State<AppShell> {
         _selectedPage == AppPage.profil ||
         _selectedPage == AppPage.trayek ||
         _selectedPage == AppPage.navigasi ||
-        _selectedPage == AppPage.edukasi;
+        _selectedPage == AppPage.edukasi ||
+        _selectedPage == AppPage.laporan;
 
     return Scaffold(
       key: _scaffoldKey,
@@ -328,6 +473,20 @@ class _AppShellState extends State<AppShell> {
   }
 
   Widget _accountHeader({required bool compact}) {
+    AuthUser? currentUser;
+    try {
+      currentUser = context.watch<AuthCubit>().state.user;
+    } on ProviderNotFoundException {
+      currentUser = null;
+    }
+
+    final displayName = currentUser?.name.isNotEmpty == true
+        ? currentUser!.name
+        : 'Wargi Bandung';
+    final displayEmail = currentUser?.email.isNotEmpty == true
+        ? currentUser!.email
+        : 'guest@ngangkot.com';
+
     return Material(
       color: _blue,
       child: InkWell(
@@ -344,28 +503,32 @@ class _AppShellState extends State<AppShell> {
                     child: Icon(Icons.person, color: _blue),
                   ),
                 )
-              : const Row(
+              : Row(
                   children: [
-                    CircleAvatar(
+                    const CircleAvatar(
                       backgroundColor: Colors.white,
                       child: Icon(Icons.person, color: _blue),
                     ),
-                    SizedBox(width: 12),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Wargi Bandung',
-                            style: TextStyle(
+                            displayName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
                               color: Colors.white,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
-                          SizedBox(height: 4),
+                          const SizedBox(height: 4),
                           Text(
-                            'guest@ngangkot.com',
-                            style: TextStyle(
+                            displayEmail,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
                               color: Color(0xFFDBEAFE),
                               fontSize: 12,
                             ),

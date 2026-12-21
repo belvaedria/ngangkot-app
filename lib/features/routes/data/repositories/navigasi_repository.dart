@@ -101,15 +101,15 @@ class NavigasiRepository {
         .toList();
   }
 
-  Future<SavedPlace> savePlace(String token, PlaceDetails place) async {
+  Future<SavedPlace> savePlace(String token, PlaceSelection place) async {
     final response = await apiClient.dio.post(
       '/lokasi-tersimpan',
       options: Options(headers: _headers(token)),
       data: {
         'name': place.name,
         'address': place.formattedAddress,
-        'lat': place.lat,
-        'lng': place.lng,
+        'place_id': ?place.placeId,
+        if (place is PlaceDetails) ...{'lat': place.lat, 'lng': place.lng},
       },
     );
     return SavedPlace.fromJson(response.data['data']);

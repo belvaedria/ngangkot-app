@@ -8,7 +8,7 @@ import '../../data/repositories/places_repository.dart';
 import '../bloc/saved_places_cubit.dart';
 import 'add_place_sheet.dart';
 
-class SavedPlacesPanel extends StatelessWidget {
+class SavedPlacesPanel extends StatefulWidget {
   const SavedPlacesPanel({
     super.key,
     required this.onSelect,
@@ -17,6 +17,42 @@ class SavedPlacesPanel extends StatelessWidget {
 
   final ValueChanged<PlaceDetails> onSelect;
   final bool compact;
+
+  @override
+  State<SavedPlacesPanel> createState() => _SavedPlacesPanelState();
+}
+
+class _SavedPlacesPanelState extends State<SavedPlacesPanel> {
+  int? _opening;
+
+  Future<void> _open(SavedPlace item) async {
+    if (_opening != null) return;
+    final place = item.place;
+    if (place is PlaceDetails) {
+      widget.onSelect(place);
+      return;
+    }
+    setState(() => _opening = item.id);
+    try {
+      final details = await context.read<PlacesRepository>().resolveSavedPlace(
+        place as PlaceById,
+      );
+      if (!mounted ||
+          !context.read<SavedPlacesCubit>().state.places.contains(item)) {
+        return;
+      }
+      widget.onSelect(details);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Koordinat belum tersedia. Coba lagi nanti.'),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _opening = null);
+    }
+  }
 
   Future<void> _add(BuildContext context) async {
     final places = context.read<PlacesRepository>();
@@ -68,6 +104,7 @@ class SavedPlacesPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final compact = widget.compact;
     final state = context.watch<SavedPlacesCubit>().state;
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
@@ -171,7 +208,14 @@ class SavedPlacesPanel extends StatelessWidget {
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
                         ),
-                        trailing: compact
+                        trailing: _opening == item.id
+                            ? const SizedBox.square(
+                                dimension: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : compact
                             ? const Icon(Icons.chevron_right_rounded)
                             : IconButton(
                                 tooltip: 'Hapus ${item.place.name}',
@@ -182,7 +226,7 @@ class SavedPlacesPanel extends StatelessWidget {
                                   color: ink,
                                 ),
                               ),
-                        onTap: () => onSelect(item.place),
+                        onTap: _opening == null ? () => _open(item) : null,
                       ),
                     ],
                   ],

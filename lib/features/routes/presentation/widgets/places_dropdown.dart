@@ -15,7 +15,6 @@ class PlacesDropdown extends StatefulWidget {
     required this.query,
     required this.onSelect,
     this.onUseCurrentLocation,
-    this.resolving = false,
     this.maxHeight,
   });
 
@@ -23,7 +22,6 @@ class PlacesDropdown extends StatefulWidget {
   final String query;
   final ValueChanged<PlacePrediction> onSelect;
   final VoidCallback? onUseCurrentLocation;
-  final bool resolving;
   final double? maxHeight;
 
   @override
@@ -116,18 +114,14 @@ class _PlacesDropdownState extends State<PlacesDropdown> {
                 subtitle: const Text('Gunakan posisi GPS perangkat saat ini'),
                 onTap: widget.onUseCurrentLocation,
               ),
-            if (_loading || widget.resolving)
-              ListTile(
+            if (_loading)
+              const ListTile(
                 dense: true,
-                leading: const SizedBox.square(
+                leading: SizedBox.square(
                   dimension: 18,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 ),
-                title: Text(
-                  widget.resolving
-                      ? 'Memuat detail lokasi…'
-                      : 'Mencari lokasi dari Google Maps…',
-                ),
+                title: Text('Mencari lokasi dari Google Maps…'),
               )
             else if (_failed)
               TextButton.icon(

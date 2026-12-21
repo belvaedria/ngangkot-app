@@ -5,8 +5,13 @@
 // gestures. You can also use WidgetTester to find child widgets in the widget
 // tree, read text, and verify that the values of widget properties are correct.
 
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:mobile_ngangkot/features/routes/data/models/place_prediction.dart';
+import 'package:mobile_ngangkot/features/routes/data/repositories/navigasi_repository.dart';
+import 'package:mobile_ngangkot/features/routes/presentation/bloc/saved_places_cubit.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:mobile_ngangkot/core/network/api_client.dart';
@@ -99,4 +104,60 @@ void main() {
       );
     },
   );
+
+  testWidgets('Memilih satu alamat langsung mengisi nama dan alamat lengkap', (
+    tester,
+  ) async {
+    final client = ApiClient();
+    final saved = SavedPlacesCubit(NavigasiRepository(apiClient: client));
+    addTearDown(saved.close);
+    final requests = <String>[];
+    client.dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (request, handler) {
+          requests.add(request.path);
+          handler.next(request);
+        },
+      ),
+    );
+    await tester.pumpWidget(
+      BlocProvider.value(
+        value: saved,
+        child: MaterialApp(
+          home: Scaffold(
+            body: AddPlaceSheet(places: PlacesRepository(apiClient: client)),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    const title = 'Jalan Gunung Satria No.7';
+    const fullAddress =
+        '$title, Pasirkaliki, Kota Cimahi, Jawa Barat, Indonesia';
+    final result = PlacePrediction.fromJson({
+      'place_id': 'selected-id',
+      'name': title,
+      'address': fullAddress,
+    });
+    tester.widget<PlacesDropdown>(find.byType(PlacesDropdown)).onSelect(result);
+    await tester.pumpAndSettle();
+    final fields = find.byType(TextField);
+    expect(find.byType(PlacesDropdown), findsNothing);
+    expect(tester.widget<TextField>(fields.first).controller!.text, title);
+    expect(tester.widget<TextField>(fields.last).controller!.text, fullAddress);
+    expect(tester.widget<TextField>(fields.first).enabled, isTrue);
+    expect(
+      tester.widget<FilledButton>(find.bySubtype<FilledButton>()).onPressed,
+      isNotNull,
+    );
+    await tester.enterText(fields.first, 'Rumah');
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(fields.last).controller!.text, fullAddress);
+    expect(requests, isEmpty);
+    await tester.tap(find.byTooltip('Hapus alamat'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(fields.first).enabled, isFalse);
+    expect(tester.widget<TextField>(fields.first).controller!.text, isEmpty);
+    expect(find.byType(PlacesDropdown), findsOneWidget);
+  });
 }

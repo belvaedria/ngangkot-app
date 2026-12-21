@@ -42,7 +42,7 @@ class SavedPlacesCubit extends Cubit<SavedPlacesState> {
     }
   }
 
-  Future<void> save(PlaceDetails place) async {
+  Future<void> save(PlaceSelection place) async {
     final token = repository.currentToken?.call();
     if (token == null) throw StateError('Silakan masuk terlebih dahulu.');
     final saved = await repository.savePlace(token, place);

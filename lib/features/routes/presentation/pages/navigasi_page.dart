@@ -58,6 +58,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
   String _originName = _defaultOriginLabel;
   String _destinationName = '';
   String _destinationAddress = '';
+  String? _destinationPlaceId;
   bool _saving = false;
 
   bool _isUsingCurrentLocation = true;
@@ -121,6 +122,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
         _destination = LatLng(place.lat, place.lng);
         _destinationController.text = _destinationName = place.displayLabel;
         _destinationAddress = place.formattedAddress;
+        _destinationPlaceId = place.placeId;
       }
       _initializeLocation();
     }
@@ -298,6 +300,8 @@ class _NavigasiPageState extends State<NavigasiPage> {
       } else {
         _destinationName = value;
         _destination = null;
+        _destinationPlaceId = null;
+        _destinationAddress = '';
       }
 
       _hasSearched = false;
@@ -352,6 +356,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
           _destination = point;
           _destinationName = resolvedName;
           _destinationAddress = details.formattedAddress;
+          _destinationPlaceId = details.placeId;
           _destinationController.text = resolvedName;
         }
         _hasSearched = false;
@@ -402,6 +407,8 @@ class _NavigasiPageState extends State<NavigasiPage> {
         _originController.clear();
       } else {
         _destination = null;
+        _destinationPlaceId = null;
+        _destinationAddress = '';
         _destinationName = '';
         _destinationController.clear();
       }
@@ -453,6 +460,8 @@ class _NavigasiPageState extends State<NavigasiPage> {
         _originController.text = _originName;
       } else {
         _destination = position;
+        _destinationPlaceId = null;
+        _destinationAddress = '';
 
         _destinationName = 'Mengidentifikasi lokasi...';
 
@@ -498,6 +507,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
       _mapPickTarget = null;
       _destination = LatLng(dest.lat, dest.lng);
       _destinationAddress = dest.formattedAddress;
+      _destinationPlaceId = dest.placeId;
       _destinationName = dest.name;
       _destinationController.text = dest.name;
       _hasSearched = false;
@@ -579,6 +589,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
       }
       await cubit.save(
         PlaceDetails(
+          placeId: place.placeId,
           name: place.name,
           formattedAddress: address.isEmpty
               ? '${place.lat.toStringAsFixed(6)}, ${place.lng.toStringAsFixed(6)}'
@@ -599,6 +610,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
     final point = _destination;
     if (point == null) return const SizedBox.shrink();
     final place = PlaceDetails(
+      placeId: _destinationPlaceId,
       name: _destinationName,
       formattedAddress: _destinationAddress,
       lat: point.latitude,

@@ -73,7 +73,7 @@ class _FakeNavigasiRepository extends NavigasiRepository {
     : super(apiClient: ApiClient(), currentToken: () => 'token');
 
   @override
-  Future<SavedPlace> savePlace(String token, PlaceDetails place) async =>
+  Future<SavedPlace> savePlace(String token, PlaceSelection place) async =>
       SavedPlace(1, place);
 
   @override
@@ -362,8 +362,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(places.queries, ['Sta']);
       await tester.tap(find.text('Stasiun Bandung'));
-      await tester.pumpAndSettle();
+      await tester.pump();
       expect(tester.widget<TextField>(name).enabled, isTrue);
+      expect(
+        tester.widget<TextField>(address).controller!.text,
+        'Stasiun Bandung, Jl. Kebon Kawung, Cicendo, Kota Bandung',
+      );
+      expect(find.text('Memuat detail lokasi…'), findsNothing);
       expect(
         tester.widget<TextField>(name).controller!.text,
         'Stasiun Bandung',
@@ -382,7 +387,8 @@ void main() {
       final result = saved.state.places.single.place;
       expect(result.name, 'Kantor');
       expect(result.formattedAddress, contains('Jl. Braga'));
-      expect(result.lat, -6.9178);
+      expect(result, isA<PlaceById>());
+      expect(result.placeId, 'place_braga');
     },
   );
 

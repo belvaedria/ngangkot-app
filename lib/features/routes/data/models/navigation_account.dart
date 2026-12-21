@@ -26,14 +26,26 @@ class SavedPlace {
   const SavedPlace(this.id, this.place);
 
   final int id;
-  final PlaceDetails place;
+  final PlaceSelection place;
 
-  factory SavedPlace.fromJson(Map<String, dynamic> json) => SavedPlace(
-    json['id'] as int,
-    PlaceDetails.fromJson({...json, 'formatted_address': json['address']}),
-  );
+  factory SavedPlace.fromJson(Map<String, dynamic> json) {
+    final address = json['address'] as String;
+    final place = json['lat'] == null && json['lng'] == null
+        ? PlaceById(
+            placeId: json['place_id'] as String,
+            name: json['name'] as String,
+            formattedAddress: address,
+          )
+        : PlaceDetails.fromJson({...json, 'formatted_address': address});
+    return SavedPlace(json['id'] as int, place);
+  }
 
-  bool matches(PlaceDetails other) =>
-      place.lat.toStringAsFixed(7) == other.lat.toStringAsFixed(7) &&
-      place.lng.toStringAsFixed(7) == other.lng.toStringAsFixed(7);
+  bool matches(PlaceSelection other) {
+    if (place.placeId != null && place.placeId == other.placeId) return true;
+    final stored = place;
+    return stored is PlaceDetails &&
+        other is PlaceDetails &&
+        stored.lat.toStringAsFixed(7) == other.lat.toStringAsFixed(7) &&
+        stored.lng.toStringAsFixed(7) == other.lng.toStringAsFixed(7);
+  }
 }

@@ -19,9 +19,7 @@ class _AddPlaceSheetState extends State<AddPlaceSheet> {
   final _name = TextEditingController();
   final _address = TextEditingController();
   final _addressFocus = FocusNode();
-  int _addressVersion = 0;
-  PlaceDetails? _selected;
-  bool _loading = false;
+  PlaceById? _selected;
   bool _saving = false;
   String? _error;
 
@@ -35,42 +33,19 @@ class _AddPlaceSheetState extends State<AddPlaceSheet> {
 
   void _addressChanged(String _) {
     setState(() {
-      _addressVersion++;
       _selected = null;
-      _loading = false;
       _error = null;
       _name.clear();
     });
   }
 
-  Future<void> _resolve(PlacePrediction prediction) async {
-    final version = ++_addressVersion;
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      final place = await widget.places.resolvePrediction(prediction);
-      if (!mounted || version != _addressVersion) return;
-      _choose(place);
-    } catch (_) {
-      if (!mounted || version != _addressVersion) return;
-      setState(() {
-        _loading = false;
-        _error = 'Detail lokasi tidak tersedia. Pilih lagi.';
-      });
-    }
-  }
-
-  void _choose(PlaceDetails place) {
+  void _choose(PlacePrediction prediction) {
+    final place = prediction.selection;
     _addressFocus.unfocus();
     setState(() {
       _selected = place;
-      _name.text = place.displayLabel;
-      _address.text = place.formattedAddress.isEmpty
-          ? '${place.lat}, ${place.lng}'
-          : place.formattedAddress;
-      _loading = false;
+      _name.text = place.name;
+      _address.text = place.formattedAddress;
       _error = null;
     });
   }
@@ -83,11 +58,10 @@ class _AddPlaceSheetState extends State<AddPlaceSheet> {
     });
     try {
       await context.read<SavedPlacesCubit>().save(
-        PlaceDetails(
+        PlaceById(
+          placeId: place.placeId,
           name: _name.text.trim(),
-          formattedAddress: _address.text,
-          lat: place.lat,
-          lng: place.lng,
+          formattedAddress: place.formattedAddress,
         ),
       );
       if (mounted) Navigator.pop(context, true);
@@ -146,13 +120,15 @@ class _AddPlaceSheetState extends State<AddPlaceSheet> {
                 controller: _address,
                 focusNode: _addressFocus,
                 autofocus: true,
+                maxLines: _selected == null ? 1 : 3,
+                minLines: 1,
                 enabled: !_saving,
                 onChanged: _addressChanged,
                 decoration: InputDecoration(
                   labelText: 'Alamat',
                   prefixIcon: const Icon(Icons.search_rounded),
                   border: border,
-                  suffixIcon: _address.text.isEmpty
+                  suffixIcon: _saving || _address.text.isEmpty
                       ? null
                       : IconButton(
                           tooltip: 'Hapus alamat',
@@ -170,8 +146,7 @@ class _AddPlaceSheetState extends State<AddPlaceSheet> {
                 PlacesDropdown(
                   places: widget.places,
                   query: _address.text,
-                  onSelect: _resolve,
-                  resolving: _loading,
+                  onSelect: _choose,
                   maxHeight: 200,
                 ),
               ],

@@ -27,14 +27,9 @@ class PlacesRepository {
     );
     final data = response.data['data'] as List;
     return data
-        .map(
-          (p) => PlacePrediction(
-            placeId: p['place_id'] as String,
-            mainText: p['name'] as String,
-            secondaryText: p['address'] as String? ?? '',
-            description: p['address'] as String? ?? '',
-          ),
-        )
+        .cast<Map<String, dynamic>>()
+        .map(PlacePrediction.fromJson)
+        .where((p) => p.placeId.isNotEmpty && p.mainText.isNotEmpty)
         .toList();
   }
 
@@ -49,9 +44,21 @@ class PlacesRepository {
     return PlaceDetails.fromJson(data);
   }
 
+  Future<PlaceDetails> resolveSavedPlace(PlaceById place) async {
+    final details = await getPlaceDetails(place.placeId);
+    return PlaceDetails(
+      placeId: place.placeId,
+      name: place.name,
+      formattedAddress: place.formattedAddress,
+      lat: details.lat,
+      lng: details.lng,
+    );
+  }
+
   Future<PlaceDetails> resolvePrediction(PlacePrediction prediction) async {
     final details = await getPlaceDetails(prediction.placeId);
     return PlaceDetails(
+      placeId: prediction.placeId,
       name: details.name.isEmpty ? prediction.mainText : details.name,
       formattedAddress: details.formattedAddress.isEmpty
           ? prediction.secondaryText

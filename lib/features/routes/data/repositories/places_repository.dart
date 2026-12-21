@@ -11,11 +11,14 @@ class PlacesRepository {
   });
   final ApiClient apiClient;
 
+  static const minQueryLength = 3;
+  static const searchDelay = Duration(milliseconds: 500);
+
   Future<List<PlacePrediction>> autocomplete(
     String query, {
     CancelToken? cancelToken,
   }) async {
-    if (query.trim().length < 3) return [];
+    if (query.trim().length < minQueryLength) return [];
     final response = await apiClient.dio.get(
       '/places/search',
       queryParameters: {'q': query.trim()},
@@ -44,6 +47,18 @@ class PlacesRepository {
     final data = Map<String, dynamic>.from(response.data['data'] as Map);
     data['formatted_address'] = data['address'];
     return PlaceDetails.fromJson(data);
+  }
+
+  Future<PlaceDetails> resolvePrediction(PlacePrediction prediction) async {
+    final details = await getPlaceDetails(prediction.placeId);
+    return PlaceDetails(
+      name: details.name.isEmpty ? prediction.mainText : details.name,
+      formattedAddress: details.formattedAddress.isEmpty
+          ? prediction.secondaryText
+          : details.formattedAddress,
+      lat: details.lat,
+      lng: details.lng,
+    );
   }
 
   Future<PlaceDetails?> reverseGeocode(

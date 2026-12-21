@@ -17,6 +17,7 @@ import 'features/education/presentation/cubit/education_cubit.dart';
 import 'features/laporan/data/laporan_repository.dart';
 import 'features/laporan/presentation/cubit/laporan_cubit.dart';
 import 'features/routes/data/repositories/navigasi_repository.dart';
+import 'features/routes/data/repositories/places_repository.dart';
 import 'features/routes/presentation/bloc/last_viewed_trayek_bloc.dart';
 import 'features/routes/presentation/bloc/navigasi_bloc.dart';
 import 'features/routes/presentation/bloc/saved_places_cubit.dart';
@@ -40,6 +41,9 @@ class NgangkotApp extends StatelessWidget {
 
     return MultiBlocProvider(
       providers: [
+        RepositoryProvider<PlacesRepository>(
+          create: (_) => PlacesRepository(apiClient: apiClient),
+        ),
         BlocProvider<LastViewedTrayekBloc>(
           create: (_) => LastViewedTrayekBloc(),
         ),

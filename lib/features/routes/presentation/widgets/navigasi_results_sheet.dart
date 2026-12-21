@@ -43,16 +43,17 @@ class NavigasiResultsSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isResultPhase = hasBothEndpoints;
+    final initialPanelSize = showSavedPlaces ? 0.40 : 0.30;
 
     return DraggableScrollableSheet(
       controller: controller,
-      initialChildSize: isResultPhase ? 0.44 : 0.30,
+      initialChildSize: isResultPhase ? 0.44 : initialPanelSize,
       minChildSize: isResultPhase ? 0.16 : 0.13,
       maxChildSize: isResultPhase ? 0.85 : 0.62,
       snap: true,
       snapSizes: isResultPhase
           ? const [0.16, 0.44, 0.85]
-          : const [0.13, 0.30, 0.62],
+          : [0.13, initialPanelSize, 0.62],
       builder: (context, scrollController) {
         return PointerInterceptor(
           child: Container(

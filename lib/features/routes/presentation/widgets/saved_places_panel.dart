@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
 
-import '../../../../core/network/api_client.dart';
 import '../../data/models/navigation_account.dart';
 import '../../data/models/place_prediction.dart';
 import '../../data/repositories/places_repository.dart';
@@ -20,14 +19,16 @@ class SavedPlacesPanel extends StatelessWidget {
   final bool compact;
 
   Future<void> _add(BuildContext context) async {
+    final places = context.read<PlacesRepository>();
     final saved = await showModalBottomSheet<bool>(
       context: context,
       showDragHandle: true,
+      backgroundColor: Theme.of(context).brightness == Brightness.dark
+          ? Theme.of(context).colorScheme.surface
+          : Colors.white,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => PointerInterceptor(
-        child: AddPlaceSheet(places: PlacesRepository(apiClient: ApiClient())),
-      ),
+      builder: (_) => PointerInterceptor(child: AddPlaceSheet(places: places)),
     );
     if (saved == true && context.mounted) {
       ScaffoldMessenger.of(context)

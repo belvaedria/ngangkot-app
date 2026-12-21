@@ -2,14 +2,12 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
 
-import '../../../../core/network/api_client.dart';
 import '../../data/models/navigasi_request.dart';
 import '../../data/models/navigasi_response.dart';
 import '../../data/models/place_prediction.dart';
@@ -68,7 +66,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
 
   NavigasiLocationField? _activeField;
   NavigasiLocationField? _mapPickTarget;
-  bool _isTypingInActiveField = false;
+  NavigasiLocationField? _editingField;
 
   final Map<NavigasiLocationField, int> _locationVersions = {};
   final Set<NavigasiLocationField> _resolvingFields = {};
@@ -76,12 +74,6 @@ class _NavigasiPageState extends State<NavigasiPage> {
     _resolvingFields.remove(field);
     return _locationVersions[field] = (_locationVersions[field] ?? 0) + 1;
   }
-
-  Timer? _searchDebounce;
-  CancelToken? _autocompleteCancelToken;
-  bool _isLoadingPredictions = false;
-  List<PlacePrediction> _predictions = const [];
-  String? _predictionError;
 
   BitmapDescriptor? _transferIcon;
   BitmapDescriptor? _originIcon;
@@ -100,13 +92,15 @@ class _NavigasiPageState extends State<NavigasiPage> {
       DraggableScrollableController();
 
   bool get _showDropdown =>
-      _activeField != null && _mapPickTarget == null && _isTypingInActiveField;
+      _activeField != null &&
+      _mapPickTarget == null &&
+      _editingField == _activeField;
 
   @override
   void initState() {
     super.initState();
     _placesRepository =
-        widget.placesRepository ?? PlacesRepository(apiClient: ApiClient());
+        widget.placesRepository ?? context.read<PlacesRepository>();
     _originFocusNode.addListener(_handleFocusChange);
     _destinationFocusNode.addListener(_handleFocusChange);
     context.read<NavigasiBloc>().add(ResetNavigasiRequested());
@@ -171,8 +165,6 @@ class _NavigasiPageState extends State<NavigasiPage> {
 
   @override
   void dispose() {
-    _searchDebounce?.cancel();
-    _autocompleteCancelToken?.cancel();
     _positionSubscription?.cancel();
     _mapController?.dispose();
     _originFocusNode.removeListener(_handleFocusChange);
@@ -193,7 +185,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
         _activeField = NavigasiLocationField.origin;
       } else if (_destinationFocusNode.hasFocus) {
         _activeField = NavigasiLocationField.destination;
-      } else if (!_isTypingInActiveField) {
+      } else if (!_showDropdown) {
         _activeField = null;
       }
     });
@@ -282,25 +274,18 @@ class _NavigasiPageState extends State<NavigasiPage> {
   }
 
   void _dismissDropdown({bool unfocus = true}) {
-    _searchDebounce?.cancel();
-    _autocompleteCancelToken?.cancel();
     if (unfocus) {
       FocusManager.instance.primaryFocus?.unfocus();
     }
     if (!mounted) return;
     setState(() {
       _activeField = null;
-      _isTypingInActiveField = false;
-      _isLoadingPredictions = false;
-      _predictions = const [];
-      _predictionError = null;
+      _editingField = null;
     });
   }
 
   void _onFieldChanged(NavigasiLocationField field, String value) {
     _invalidateLocation(field);
-    _searchDebounce?.cancel();
-    _autocompleteCancelToken?.cancel();
 
     setState(() {
       _activeField = field;
@@ -319,40 +304,12 @@ class _NavigasiPageState extends State<NavigasiPage> {
       _selectedRoute = null;
       _selectedRouteIndex = 0;
 
-      _isTypingInActiveField = value.trim().length >= 3;
-      _isLoadingPredictions = value.trim().length >= 3;
-      _predictions = const [];
-      _predictionError = null;
+      _editingField = value.trim().length >= PlacesRepository.minQueryLength
+          ? field
+          : null;
     });
 
     context.read<NavigasiBloc>().add(ResetNavigasiRequested());
-    final query = value.trim();
-    if (query.length < 3) return;
-    final token = CancelToken();
-    _autocompleteCancelToken = token;
-    _searchDebounce = Timer(const Duration(milliseconds: 500), () async {
-      try {
-        final results = await _placesRepository.autocomplete(
-          query,
-          cancelToken: token,
-        );
-        if (!mounted || token.isCancelled || _activeField != field) return;
-        setState(() {
-          _predictions = results;
-          _isLoadingPredictions = false;
-        });
-      } catch (e) {
-        debugPrint(
-          'Places autocomplete failed: ${e is DioException ? '${e.type}: ${e.message} (HTTP ${e.response?.statusCode})' : e.runtimeType}',
-        );
-        if (!mounted || token.isCancelled || _activeField != field) return;
-        setState(() {
-          _isLoadingPredictions = false;
-          _predictionError =
-              'Gagal memuat lokasi. Coba lagi atau pilih di peta.';
-        });
-      }
-    });
   }
 
   Future<void> _onSelectPrediction(PlacePrediction prediction) async {
@@ -375,9 +332,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
     });
 
     try {
-      final details = await _placesRepository.getPlaceDetails(
-        prediction.placeId,
-      );
+      final details = await _placesRepository.resolvePrediction(prediction);
       if (!mounted || _locationVersions[targetField] != version) return;
       _resolvingFields.remove(targetField);
       final currentText = targetField == NavigasiLocationField.origin
@@ -386,9 +341,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
       if (currentText != prediction.mainText || _mapPickTarget != null) return;
 
       final point = LatLng(details.lat, details.lng);
-      final resolvedName = details.displayLabel.isNotEmpty
-          ? details.displayLabel
-          : prediction.mainText;
+      final resolvedName = details.displayLabel;
 
       setState(() {
         if (targetField == NavigasiLocationField.origin) {
@@ -398,9 +351,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
         } else {
           _destination = point;
           _destinationName = resolvedName;
-          _destinationAddress = details.formattedAddress.isEmpty
-              ? prediction.secondaryText
-              : details.formattedAddress;
+          _destinationAddress = details.formattedAddress;
           _destinationController.text = resolvedName;
         }
         _hasSearched = false;
@@ -442,8 +393,6 @@ class _NavigasiPageState extends State<NavigasiPage> {
 
   void _clearField(NavigasiLocationField field) {
     _invalidateLocation(field);
-    _searchDebounce?.cancel();
-    _autocompleteCancelToken?.cancel();
 
     setState(() {
       if (field == NavigasiLocationField.origin) {
@@ -456,10 +405,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
         _destinationName = '';
         _destinationController.clear();
       }
-      _isTypingInActiveField = false;
-      _isLoadingPredictions = false;
-      _predictions = const [];
-      _predictionError = null;
+      _editingField = null;
       _hasSearched = false;
       _selectedRoute = null;
       _selectedRouteIndex = 0;
@@ -469,17 +415,11 @@ class _NavigasiPageState extends State<NavigasiPage> {
   }
 
   void _toggleMapPickMode(NavigasiLocationField target) {
-    _searchDebounce?.cancel();
-    _autocompleteCancelToken?.cancel();
-
     FocusManager.instance.primaryFocus?.unfocus();
 
     setState(() {
       _activeField = null;
-      _isTypingInActiveField = false;
-      _isLoadingPredictions = false;
-      _predictions = const [];
-      _predictionError = null;
+      _editingField = null;
 
       _pendingMapPoint = _cameraTarget;
       _mapPickTarget = target;
@@ -1011,9 +951,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
                       activeField: _activeField,
                       mapPickTarget: _mapPickTarget,
                       showDropdown: _showDropdown,
-                      isLoadingPredictions: _isLoadingPredictions,
-                      predictions: _predictions,
-                      predictionError: _predictionError,
+                      places: _placesRepository,
                       isUsingCurrentLocation: _isUsingCurrentLocation,
                       hasOriginText: _originController.text.isNotEmpty,
                       loadingLocation:

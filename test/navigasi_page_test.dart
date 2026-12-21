@@ -233,6 +233,7 @@ void main() {
       await tester.tap(fields.at(0));
       await tester.pump();
       await tester.enterText(fields.at(0), 'Braga');
+      await tester.pump();
       await tester.pump(const Duration(milliseconds: 550));
       await tester.pump();
 
@@ -252,6 +253,7 @@ void main() {
       await tester.tap(fields.at(1));
       await tester.pump();
       await tester.enterText(fields.at(1), 'Stasiun');
+      await tester.pump();
       await tester.pump(const Duration(milliseconds: 550));
       await tester.pump();
 
@@ -342,8 +344,12 @@ void main() {
       final address = find.byType(TextField).last;
       expect(tester.widget<TextField>(address).focusNode!.hasFocus, isTrue);
       expect(tester.widget<TextField>(name).enabled, isFalse);
-      expect(find.text('Gedung Sate'), findsOneWidget);
+      expect(tester.widget<TextField>(address).controller!.text, isEmpty);
+      expect(places.queries, isEmpty);
+      expect(find.text('Ketik minimal 3 karakter.'), findsOneWidget);
+      expect(find.text('Gedung Sate'), findsNothing);
       await tester.enterText(address, 'Sta');
+      await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pumpAndSettle();
       expect(places.queries, ['Sta']);
@@ -355,6 +361,7 @@ void main() {
         'Stasiun Bandung',
       );
       await tester.enterText(address, 'Braga');
+      await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pumpAndSettle();
       expect(tester.widget<TextField>(name).enabled, isFalse);
@@ -395,6 +402,9 @@ void main() {
       await tester.pumpWidget(
         MultiBlocProvider(
           providers: [
+            RepositoryProvider<PlacesRepository>.value(
+              value: PlacesRepository(apiClient: repo.apiClient),
+            ),
             BlocProvider.value(value: auth),
             BlocProvider.value(value: saved),
             BlocProvider(create: (_) => NavigasiBloc(repository: repo)),

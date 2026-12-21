@@ -1,13 +1,10 @@
-import 'dart:async';
-
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../data/models/place_prediction.dart';
-import '../../data/models/popular_destinations.dart';
 import '../../data/repositories/places_repository.dart';
 import '../bloc/saved_places_cubit.dart';
+import 'places_dropdown.dart';
 
 class AddPlaceSheet extends StatefulWidget {
   const AddPlaceSheet({super.key, required this.places});
@@ -22,79 +19,42 @@ class _AddPlaceSheetState extends State<AddPlaceSheet> {
   final _name = TextEditingController();
   final _address = TextEditingController();
   final _addressFocus = FocusNode();
-  Timer? _debounce;
-  CancelToken? _search;
+  int _addressVersion = 0;
   PlaceDetails? _selected;
-  List<PlacePrediction> _predictions = [];
   bool _loading = false;
   bool _saving = false;
   String? _error;
 
   @override
   void dispose() {
-    _debounce?.cancel();
-    _search?.cancel();
     _addressFocus.dispose();
     _name.dispose();
     _address.dispose();
     super.dispose();
   }
 
-  void _query(String input) {
-    _debounce?.cancel();
-    _search?.cancel();
-    final query = input.trim();
+  void _addressChanged(String _) {
     setState(() {
-      _error = null;
+      _addressVersion++;
       _selected = null;
+      _loading = false;
+      _error = null;
       _name.clear();
-      _predictions = [];
-      _loading = query.length >= 3;
-    });
-    if (!_loading) return;
-    final token = _search = CancelToken();
-    _debounce = Timer(const Duration(milliseconds: 400), () async {
-      try {
-        final results = await widget.places.autocomplete(
-          query,
-          cancelToken: token,
-        );
-        if (!mounted || token.isCancelled) return;
-        setState(() {
-          _loading = false;
-          _predictions = results;
-        });
-      } catch (_) {
-        if (!mounted || token.isCancelled) return;
-        setState(() {
-          _loading = false;
-          _error = 'Gagal memuat lokasi. Coba ketik lagi.';
-        });
-      }
     });
   }
 
   Future<void> _resolve(PlacePrediction prediction) async {
-    final token = _search;
+    final version = ++_addressVersion;
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
-      final place = await widget.places.getPlaceDetails(prediction.placeId);
-      if (!mounted || token?.isCancelled == true) return;
-      _choose(
-        PlaceDetails(
-          name: place.name.isEmpty ? prediction.mainText : place.name,
-          formattedAddress: place.formattedAddress.isEmpty
-              ? prediction.secondaryText
-              : place.formattedAddress,
-          lat: place.lat,
-          lng: place.lng,
-        ),
-      );
+      final place = await widget.places.resolvePrediction(prediction);
+      if (!mounted || version != _addressVersion) return;
+      _choose(place);
     } catch (_) {
-      if (!mounted || token?.isCancelled == true) return;
+      if (!mounted || version != _addressVersion) return;
       setState(() {
         _loading = false;
         _error = 'Detail lokasi tidak tersedia. Pilih lagi.';
@@ -140,45 +100,10 @@ class _AddPlaceSheetState extends State<AddPlaceSheet> {
     }
   }
 
-  Widget _suggestions() {
-    final query = _address.text.trim();
-    if (_loading) return const LinearProgressIndicator();
-    if (query.isNotEmpty && query.length < 3) {
-      return const ListTile(title: Text('Ketik minimal 3 karakter.'));
-    }
-    if (query.isNotEmpty && _predictions.isEmpty) {
-      return _error == null
-          ? const ListTile(title: Text('Lokasi tidak ditemukan.'))
-          : const SizedBox.shrink();
-    }
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxHeight: 200),
-      child: ListView(
-        shrinkWrap: true,
-        primary: false,
-        children: [
-          if (query.isEmpty)
-            for (final place in kPopularDestinations)
-              _option(place.name, place.formattedAddress, () => _choose(place))
-          else
-            for (final item in _predictions)
-              _option(item.mainText, item.secondaryText, () => _resolve(item)),
-        ],
-      ),
-    );
-  }
-
-  Widget _option(String name, String address, VoidCallback select) => ListTile(
-    dense: true,
-    leading: const Icon(Icons.location_on_outlined),
-    title: Text(name),
-    subtitle: Text(address, maxLines: 2, overflow: TextOverflow.ellipsis),
-    onTap: select,
-  );
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final border = OutlineInputBorder(borderRadius: BorderRadius.circular(14));
     final duplicate = _selected == null
         ? null
         : context
@@ -209,9 +134,10 @@ class _AddPlaceSheetState extends State<AddPlaceSheet> {
                 enabled: _selected != null && !_saving,
                 maxLength: 255,
                 onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Nama Lokasi',
-                  border: OutlineInputBorder(),
+                  prefixIcon: const Icon(Icons.bookmark_outline_rounded),
+                  border: border,
                   counterText: '',
                 ),
               ),
@@ -221,11 +147,11 @@ class _AddPlaceSheetState extends State<AddPlaceSheet> {
                 focusNode: _addressFocus,
                 autofocus: true,
                 enabled: !_saving,
-                onChanged: _query,
+                onChanged: _addressChanged,
                 decoration: InputDecoration(
                   labelText: 'Alamat',
                   prefixIcon: const Icon(Icons.search_rounded),
-                  border: const OutlineInputBorder(),
+                  border: border,
                   suffixIcon: _address.text.isEmpty
                       ? null
                       : IconButton(
@@ -233,13 +159,22 @@ class _AddPlaceSheetState extends State<AddPlaceSheet> {
                           icon: const Icon(Icons.close),
                           onPressed: () {
                             _address.clear();
-                            _query('');
+                            _addressChanged('');
                             _addressFocus.requestFocus();
                           },
                         ),
                 ),
               ),
-              if (_selected == null) _suggestions(),
+              if (_selected == null) ...[
+                const SizedBox(height: 8),
+                PlacesDropdown(
+                  places: widget.places,
+                  query: _address.text,
+                  onSelect: _resolve,
+                  resolving: _loading,
+                  maxHeight: 200,
+                ),
+              ],
               if (duplicate != null)
                 Text(
                   'Lokasi ini sudah tersimpan sebagai “${duplicate.place.name}”.',
@@ -248,6 +183,12 @@ class _AddPlaceSheetState extends State<AddPlaceSheet> {
                 Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
               const SizedBox(height: 16),
               FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
                 onPressed:
                     _selected == null ||
                         duplicate != null ||

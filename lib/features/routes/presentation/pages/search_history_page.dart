@@ -69,6 +69,7 @@ class _SearchHistoryPageState extends State<SearchHistoryPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
     String twoDigits(int number) => number.toString().padLeft(2, '0');
     return Scaffold(
       appBar: AppBar(title: const Text('Riwayat perjalanan')),
@@ -114,6 +115,15 @@ class _SearchHistoryPageState extends State<SearchHistoryPage> {
                 ],
               );
               return Card.outlined(
+                color: dark ? colors.surface : Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(18),
+                  side: BorderSide(
+                    color: dark
+                        ? colors.outlineVariant
+                        : const Color(0xFFD6E5FF),
+                  ),
+                ),
                 margin: const EdgeInsets.only(bottom: 12),
                 child: ListTile(
                   contentPadding: const EdgeInsets.symmetric(

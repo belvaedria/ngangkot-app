@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../data/models/place_prediction.dart';
+import '../../data/repositories/places_repository.dart';
+import 'places_dropdown.dart';
 
 enum NavigasiLocationField { origin, destination }
 
@@ -15,9 +17,7 @@ class NavigasiSearchCard extends StatelessWidget {
     required this.activeField,
     required this.mapPickTarget,
     required this.showDropdown,
-    required this.isLoadingPredictions,
-    required this.predictions,
-    required this.predictionError,
+    required this.places,
     required this.isUsingCurrentLocation,
     required this.hasOriginText,
     this.loadingLocation = false,
@@ -46,9 +46,7 @@ class NavigasiSearchCard extends StatelessWidget {
   final NavigasiLocationField? activeField;
   final NavigasiLocationField? mapPickTarget;
   final bool showDropdown;
-  final bool isLoadingPredictions;
-  final List<PlacePrediction> predictions;
-  final String? predictionError;
+  final PlacesRepository places;
   final bool isUsingCurrentLocation;
   final bool hasOriginText;
   final bool loadingLocation;
@@ -189,14 +187,16 @@ class NavigasiSearchCard extends StatelessWidget {
           ],
           if (showDropdown) ...[
             const SizedBox(height: 8),
-            _SuggestionsDropdown(
-              activeField: activeField,
-              isLoading: isLoadingPredictions,
-              predictions: predictions,
-              errorMessage: predictionError,
-              isUsingCurrentLocation: isUsingCurrentLocation,
-              onSelectPrediction: onSelectPrediction,
-              onUseCurrentLocation: onUseCurrentLocation,
+            PlacesDropdown(
+              key: ValueKey(activeField),
+              places: places,
+              query: activeField == NavigasiLocationField.origin
+                  ? originController.text
+                  : destinationController.text,
+              onSelect: onSelectPrediction,
+              onUseCurrentLocation: activeField == NavigasiLocationField.origin &&
+                      !isUsingCurrentLocation
+                  ? onUseCurrentLocation : null,
             ),
           ] else if (mapPickTarget != null) ...[
             const SizedBox(height: 8),
@@ -314,181 +314,6 @@ class _LocationInputRow extends StatelessWidget {
             ),
           ),
       ],
-    );
-  }
-}
-
-class _SuggestionsDropdown extends StatelessWidget {
-  const _SuggestionsDropdown({
-    required this.activeField,
-    required this.isLoading,
-    required this.predictions,
-    required this.errorMessage,
-    required this.isUsingCurrentLocation,
-    required this.onSelectPrediction,
-    required this.onUseCurrentLocation,
-  });
-
-  final NavigasiLocationField? activeField;
-  final bool isLoading;
-  final List<PlacePrediction> predictions;
-  final String? errorMessage;
-  final bool isUsingCurrentLocation;
-  final ValueChanged<PlacePrediction> onSelectPrediction;
-  final VoidCallback onUseCurrentLocation;
-
-  @override
-  Widget build(BuildContext context) {
-    final maxListHeight = (MediaQuery.sizeOf(context).height * 0.42).clamp(
-      240.0,
-      360.0,
-    );
-
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(18),
-      elevation: 8,
-      shadowColor: NavigasiSearchCard._ink.withValues(alpha: 0.14),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: maxListHeight),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(18),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Flexible(
-                child: ListView(
-                  shrinkWrap: true,
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  children: [
-                    if (activeField == NavigasiLocationField.origin &&
-                        !isUsingCurrentLocation)
-                      ListTile(
-                        dense: true,
-                        leading: const CircleAvatar(
-                          radius: 15,
-                          backgroundColor: Color(0xFFEFF6FF),
-                          child: Icon(
-                            Icons.my_location_rounded,
-                            size: 16,
-                            color: NavigasiSearchCard._blue,
-                          ),
-                        ),
-                        title: const Text(
-                          'Lokasi Anda',
-                          style: TextStyle(
-                            color: NavigasiSearchCard._blue,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        subtitle: const Text(
-                          'Gunakan posisi GPS perangkat saat ini',
-                          style: TextStyle(
-                            color: NavigasiSearchCard._muted,
-                            fontSize: 11,
-                          ),
-                        ),
-                        onTap: onUseCurrentLocation,
-                      ),
-                    if (isLoading)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(
-                          vertical: 16,
-                          horizontal: 16,
-                        ),
-                        child: Row(
-                          children: [
-                            SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            ),
-                            SizedBox(width: 12),
-                            Text(
-                              'Mencari lokasi dari Google Maps...',
-                              style: TextStyle(
-                                color: NavigasiSearchCard._muted,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
-                      )
-                    else if (errorMessage != null)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: 12,
-                          horizontal: 16,
-                        ),
-                        child: Text(
-                          errorMessage!,
-                          style: const TextStyle(
-                            color: Color(0xFFB91C1C),
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      )
-                    else if (predictions.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(
-                          vertical: 14,
-                          horizontal: 16,
-                        ),
-                        child: Text(
-                          'Lokasi tidak ditemukan. Coba kata kunci lain atau pilih di peta.',
-                          style: TextStyle(
-                            color: NavigasiSearchCard._muted,
-                            fontSize: 12,
-                          ),
-                        ),
-                      )
-                    else
-                      ...predictions.map(
-                        (prediction) => ListTile(
-                          dense: true,
-                          leading: const CircleAvatar(
-                            radius: 15,
-                            backgroundColor: Color(0xFFF3F6FA),
-                            child: Icon(
-                              Icons.location_on_outlined,
-                              size: 17,
-                              color: NavigasiSearchCard._blue,
-                            ),
-                          ),
-                          title: Text(
-                            prediction.mainText,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: NavigasiSearchCard._ink,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          subtitle: prediction.secondaryText.isEmpty
-                              ? null
-                              : Text(
-                                  prediction.secondaryText,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: NavigasiSearchCard._muted,
-                                    fontSize: 11,
-                                  ),
-                                ),
-                          onTap: () => onSelectPrediction(prediction),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

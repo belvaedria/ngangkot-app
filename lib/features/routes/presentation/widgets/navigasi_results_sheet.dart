@@ -14,7 +14,8 @@ class NavigasiResultsSheet extends StatelessWidget {
     required this.controller,
     required this.state,
     required this.hasBothEndpoints,
-    required this.loadingLocation,
+    this.unresolvedDestination,
+    this.resolvingDestination = false,
     required this.destinationName,
     required this.selectedRouteIndex,
     required this.onSelectRoute,
@@ -30,13 +31,14 @@ class NavigasiResultsSheet extends StatelessWidget {
   final DraggableScrollableController controller;
   final NavigasiState state;
   final bool hasBothEndpoints;
-  final bool loadingLocation;
+  final PlaceById? unresolvedDestination;
+  final bool resolvingDestination;
   final String destinationName;
   final Widget bookmark;
   final bool showSavedPlaces;
   final int selectedRouteIndex;
   final void Function(NavigasiRoute route, int index) onSelectRoute;
-  final ValueChanged<PlaceDetails> onSelectDestination;
+  final ValueChanged<PlaceSelection> onSelectDestination;
   final VoidCallback onPickDestinationOnMap;
   final VoidCallback onRetrySearch;
 
@@ -165,36 +167,44 @@ class NavigasiResultsSheet extends StatelessWidget {
   }
 
   Widget _buildInitialPanel(BuildContext context) {
+    final pending = unresolvedDestination;
+    final colors = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Mau ke mana hari ini?',
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.onSurface,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  SizedBox(height: 3),
-                  Text(
-                    'Gunakan tombol Pilih di peta untuk menentukan lokasi.',
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      fontSize: 12,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+        Text(
+          pending == null
+              ? 'Mau ke mana hari ini?'
+              : resolvingDestination
+              ? 'Mencari titik tujuan…'
+              : 'Titik tujuan belum ditemukan',
+          style: TextStyle(
+            color: colors.onSurface,
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
+          ),
         ),
+        const SizedBox(height: 3),
+        Text(
+          pending?.formattedAddress ??
+              'Gunakan tombol Pilih di peta untuk menentukan lokasi.',
+          style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12),
+        ),
+        if (pending != null && !resolvingDestination)
+          Wrap(
+            spacing: 8,
+            children: [
+              FilledButton.tonal(
+                onPressed: () => onSelectDestination(pending),
+                child: const Text('Coba lagi'),
+              ),
+              TextButton.icon(
+                onPressed: onPickDestinationOnMap,
+                icon: const Icon(Icons.map_outlined),
+                label: const Text('Pilih di peta'),
+              ),
+            ],
+          ),
         if (showSavedPlaces) ...[
           const SizedBox(height: 12),
           SavedPlacesPanel(onSelect: onSelectDestination, compact: true),

@@ -31,7 +31,7 @@ class NavigasiPage extends StatefulWidget {
   });
 
   final NavigasiRequest? initialSearch;
-  final PlaceDetails? initialDestination;
+  final PlaceSelection? initialDestination;
 
   final VoidCallback onBack;
   final PlacesRepository? placesRepository;
@@ -59,6 +59,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
   String _destinationName = '';
   String _destinationAddress = '';
   String? _destinationPlaceId;
+  PlaceById? _unresolvedDestination;
   bool _saving = false;
 
   bool _isUsingCurrentLocation = true;
@@ -73,6 +74,9 @@ class _NavigasiPageState extends State<NavigasiPage> {
   final Set<NavigasiLocationField> _resolvingFields = {};
   int _invalidateLocation(NavigasiLocationField field) {
     _resolvingFields.remove(field);
+    if (field == NavigasiLocationField.destination) {
+      _unresolvedDestination = null;
+    }
     return _locationVersions[field] = (_locationVersions[field] ?? 0) + 1;
   }
 
@@ -118,12 +122,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
           route.namaTujuan ?? 'Tujuan';
       WidgetsBinding.instance.addPostFrameCallback((_) => _searchIfReady());
     } else {
-      if (place != null) {
-        _destination = LatLng(place.lat, place.lng);
-        _destinationController.text = _destinationName = place.displayLabel;
-        _destinationAddress = place.formattedAddress;
-        _destinationPlaceId = place.placeId;
-      }
+      if (place != null) _setDestination(place);
       _initializeLocation();
     }
     _prepareRouteIcons();
@@ -423,6 +422,8 @@ class _NavigasiPageState extends State<NavigasiPage> {
 
   void _toggleMapPickMode(NavigasiLocationField target) {
     FocusManager.instance.primaryFocus?.unfocus();
+    // Leave the confirmation button accessible even if GPS just failed.
+    ScaffoldMessenger.of(context).removeCurrentSnackBar();
 
     setState(() {
       _activeField = null;
@@ -445,6 +446,20 @@ class _NavigasiPageState extends State<NavigasiPage> {
     // Abaikan ketukan biasa jika mode pemilihan
     // lokasi belum diaktifkan.
     if (target == null) return;
+    final saved = _unresolvedDestination;
+    if (target == NavigasiLocationField.destination && saved != null) {
+      // Use the confirmed pin for this trip without changing the saved address.
+      _selectDestination(
+        PlaceDetails(
+          name: saved.name,
+          formattedAddress: saved.formattedAddress,
+          placeId: saved.placeId,
+          lat: position.latitude,
+          lng: position.longitude,
+        ),
+      );
+      return;
+    }
     final version = _invalidateLocation(target);
     _resolvingFields.add(target);
 
@@ -500,27 +515,60 @@ class _NavigasiPageState extends State<NavigasiPage> {
     _searchIfReady();
   }
 
-  void _selectDestination(PlaceDetails dest) {
-    _invalidateLocation(NavigasiLocationField.destination);
+  // Both the drawer and the navigation panel can supply an address without a pin.
+  void _setDestination(PlaceSelection place) {
+    const field = NavigasiLocationField.destination;
+    final version = _invalidateLocation(field);
+    _destinationController.text = _destinationName = place.displayLabel;
+    _destinationAddress = place.formattedAddress;
+    _destinationPlaceId = place.placeId;
+    _destination = null;
+    _hasSearched = false;
+    _selectedRoute = null;
+    _selectedRouteIndex = 0;
+
+    if (place is PlaceDetails) {
+      _destination = LatLng(place.lat, place.lng);
+    } else if (place is PlaceById) {
+      _unresolvedDestination = place;
+      _resolvingFields.add(field);
+      unawaited(_resolveSavedDestination(place, version));
+    }
+  }
+
+  Future<void> _resolveSavedDestination(PlaceById place, int version) async {
+    const field = NavigasiLocationField.destination;
+    final PlaceDetails details;
+    try {
+      details = await _placesRepository.resolveSavedPlace(place);
+    } catch (_) {
+      if (!mounted || _locationVersions[field] != version) return;
+      setState(() => _resolvingFields.remove(field));
+      return;
+    }
+    if (!mounted || _locationVersions[field] != version) return;
+    setState(() {
+      _resolvingFields.remove(field);
+      _unresolvedDestination = null;
+      _destination = LatLng(details.lat, details.lng);
+    });
+    _searchIfReady();
+  }
+
+  void _selectDestination(PlaceSelection place) {
     _dismissDropdown();
     setState(() {
       _mapPickTarget = null;
-      _destination = LatLng(dest.lat, dest.lng);
-      _destinationAddress = dest.formattedAddress;
-      _destinationPlaceId = dest.placeId;
-      _destinationName = dest.name;
-      _destinationController.text = dest.name;
-      _hasSearched = false;
-      _selectedRoute = null;
+      _setDestination(place);
     });
-
-    if (_origin == null) {
+    context.read<NavigasiBloc>().add(ResetNavigasiRequested());
+    if (_origin == null &&
+        !_loadingLocation &&
+        !_resolvingFields.contains(NavigasiLocationField.origin)) {
       _showMessage(
         'Pilih lokasi awal terlebih dahulu atau aktifkan GPS untuk "Lokasi Anda".',
       );
-      return;
     }
-
     _searchIfReady();
   }
 
@@ -876,7 +924,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
   }
 
   void _showMessage(String message) {
-    if (!mounted) return;
+    if (!mounted || _mapPickTarget != null) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
@@ -980,8 +1028,10 @@ class _NavigasiPageState extends State<NavigasiPage> {
                           _toggleMapPickMode(NavigasiLocationField.origin),
                       onToggleMapPickDestination: () =>
                           _toggleMapPickMode(NavigasiLocationField.destination),
-                      onCancelMapPick: () =>
-                          setState(() => _mapPickTarget = null),
+                      onCancelMapPick: () {
+                        setState(() => _mapPickTarget = null);
+                        _searchIfReady();
+                      },
                       onSelectPrediction: _onSelectPrediction,
                       onUseCurrentLocation: _useCurrentLocationAsOrigin,
                     ),
@@ -1047,7 +1097,10 @@ class _NavigasiPageState extends State<NavigasiPage> {
                   controller: _sheetController,
                   state: state,
                   hasBothEndpoints: hasBothEndpoints,
-                  loadingLocation: _loadingLocation,
+                  unresolvedDestination: _unresolvedDestination,
+                  resolvingDestination: _resolvingFields.contains(
+                    NavigasiLocationField.destination,
+                  ),
                   destinationName: _destinationName,
                   selectedRouteIndex: _selectedRouteIndex,
                   onSelectRoute: _selectRoute,

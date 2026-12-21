@@ -456,7 +456,7 @@ void main() {
         lng: 107.61,
       );
       await saved.save(place);
-      PlaceDetails? picked;
+      PlaceSelection? picked;
       await tester.pumpWidget(
         BlocProvider.value(
           value: saved,

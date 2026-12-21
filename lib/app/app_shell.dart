@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+
 import '../features/routes/presentation/maps/route_map_view.dart';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
+
 import '../features/auth/data/models/auth_user.dart';
 import '../features/auth/presentation/cubit/auth_cubit.dart';
 import '../features/auth/presentation/pages/login_page.dart';
@@ -9,12 +12,13 @@ import '../features/laporan/presentation/pages/laporan_page.dart';
 
 import '../features/routes/presentation/pages/trayek_page.dart';
 import '../features/routes/presentation/pages/navigasi_page.dart';
+import '../features/routes/presentation/widgets/saved_places_panel.dart';
 
 enum AppPage {
   beranda,
   navigasi,
   profil,
-  favorit,
+  tersimpan,
   sekitar,
   trayek,
   laporan,
@@ -69,9 +73,9 @@ class _AppShellState extends State<AppShell> {
 
   static const _serviceItems = <({AppPage page, IconData icon, String label})>[
     (
-      page: AppPage.favorit,
-      icon: Icons.favorite_border_rounded,
-      label: 'Rute favorit',
+      page: AppPage.tersimpan,
+      icon: Icons.bookmark_border_rounded,
+      label: 'Lokasi tersimpan',
     ),
     (
       page: AppPage.sekitar,
@@ -107,9 +111,10 @@ class _AppShellState extends State<AppShell> {
   }
 
   void _selectPage(AppPage page) {
-    if (page == AppPage.favorit) {
-      _showLoginDialog();
+    if (page == AppPage.tersimpan &&
+        context.read<AuthCubit?>()?.state.isAuthenticated != true) {
       _closeDrawerIfNeeded();
+      _showLoginDialog(onSuccess: () => _selectPage(page));
       return;
     }
 
@@ -129,12 +134,6 @@ class _AppShellState extends State<AppShell> {
     }
   }
 
-  void _showMessage(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
-  }
-
   void _handleHomeLaporanAction() {
     AuthCubit? authCubit;
     try {
@@ -148,10 +147,10 @@ class _AppShellState extends State<AppShell> {
       return;
     }
 
-    _showLoginDialog(openLaporanOnSuccess: true);
+    _showLoginDialog(onSuccess: () => _selectPage(AppPage.laporan));
   }
 
-  void _showLoginDialog({bool openLaporanOnSuccess = false}) {
+  void _showLoginDialog({VoidCallback? onSuccess}) {
     AuthCubit? authCubit;
     try {
       authCubit = context.read<AuthCubit>();
@@ -165,12 +164,15 @@ class _AppShellState extends State<AppShell> {
         final theme = Theme.of(dialogContext);
         final isDark = theme.brightness == Brightness.dark;
         final cardBg = isDark ? const Color(0xFF1E293B) : Colors.white;
-        final border =
-            isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
-        final textPrimary =
-            isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
-        final textSecondary =
-            isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+        final border = isDark
+            ? const Color(0xFF334155)
+            : const Color(0xFFE2E8F0);
+        final textPrimary = isDark
+            ? const Color(0xFFF8FAFC)
+            : const Color(0xFF0F172A);
+        final textSecondary = isDark
+            ? const Color(0xFF94A3B8)
+            : const Color(0xFF64748B);
         final iconBg = isDark
             ? const Color(0xFF1E3A8A).withValues(alpha: .45)
             : const Color(0xFFEFF6FF);
@@ -256,10 +258,8 @@ class _AppShellState extends State<AppShell> {
                                       ),
                                     ),
                                   );
-                              if (loggedIn == true &&
-                                  mounted &&
-                                  openLaporanOnSuccess) {
-                                _selectPage(AppPage.laporan);
+                              if (loggedIn == true && mounted) {
+                                onSuccess?.call();
                               }
                             },
                             style: FilledButton.styleFrom(
@@ -304,9 +304,35 @@ class _AppShellState extends State<AppShell> {
         return NearbyAngkotMap(onBack: () => _selectPage(AppPage.beranda));
       case AppPage.laporan:
         return LaporanPage(onBack: () => _selectPage(AppPage.beranda));
-      case AppPage.favorit:
-      case AppPage.sekitar:
-        return widget.homePageBuilder(_homeActions);
+      case AppPage.tersimpan:
+        return Scaffold(
+          appBar: AppBar(
+            leading: IconButton(
+              tooltip: 'Kembali',
+              onPressed: () => _selectPage(AppPage.beranda),
+              icon: const Icon(Icons.arrow_back_rounded),
+            ),
+          ),
+          body: SafeArea(
+            child: ListView(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              children: [
+                SavedPlacesPanel(
+                  onSelect: (place) {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (context) => NavigasiPage(
+                          initialDestination: place,
+                          onBack: () => Navigator.pop(context),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
     }
   }
 
@@ -333,6 +359,7 @@ class _AppShellState extends State<AppShell> {
         _selectedPage == AppPage.trayek ||
         _selectedPage == AppPage.navigasi ||
         _selectedPage == AppPage.edukasi ||
+        _selectedPage == AppPage.tersimpan ||
         _selectedPage == AppPage.laporan;
 
     return Scaffold(
@@ -362,8 +389,11 @@ class _AppShellState extends State<AppShell> {
                       child: const SizedBox(
                         width: 46,
                         height: 46,
-                        child: Icon(Icons.menu_rounded,
-                          color: Color(0xFF102A43), size: 25),
+                        child: Icon(
+                          Icons.menu_rounded,
+                          color: Color(0xFF102A43),
+                          size: 25,
+                        ),
                       ),
                     ),
                   ),

@@ -223,11 +223,20 @@ class _ProfilePage extends StatelessWidget {
                   leading: Icon(Icons.history_rounded, color: colors.primary),
                   title: const Text('Riwayat perjalanan'),
                   trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => Navigator.of(context).push(
+                  onTap: () async {
+                  if (user == null) {
+                    final loggedIn = await Navigator.of(context).push<bool>(
+                      MaterialPageRoute(builder: (_) => const LoginPage()),
+                    );
+                    if (loggedIn != true || !context.mounted) return;
+                  }
+                  if (!context.mounted) return;
+                  await Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) => const SearchHistoryPage(),
                     ),
-                  ),
+                  );
+                },
                 ),
                 const Divider(height: 1, indent: 16, endIndent: 16),
                 ListTile(

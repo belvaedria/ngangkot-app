@@ -96,6 +96,7 @@ class _RegisterPageState extends State<RegisterPage> {
       ),
       body: BlocBuilder<AuthCubit, AuthState>(
         builder: (context, state) {
+          final error = state.errorFor(AuthForm.register);
           return Center(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(20),
@@ -110,6 +111,7 @@ class _RegisterPageState extends State<RegisterPage> {
                   ),
                   child: Form(
                     key: _formKey,
+                    onChanged: context.read<AuthCubit>().clearError,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -130,7 +132,7 @@ class _RegisterPageState extends State<RegisterPage> {
                           ),
                         ),
                         const SizedBox(height: 20),
-                        if (state.errorMessage != null) ...[
+                        if (error != null) ...[
                           Container(
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
@@ -141,7 +143,7 @@ class _RegisterPageState extends State<RegisterPage> {
                               ),
                             ),
                             child: Text(
-                              state.errorMessage!,
+                              error,
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: const Color(0xFFB91C1C),
                                 fontWeight: FontWeight.w600,

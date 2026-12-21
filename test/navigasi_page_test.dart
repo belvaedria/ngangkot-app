@@ -274,9 +274,17 @@ void main() {
       expect(navigasiRepo.lastRequest!.namaTujuan, 'Stasiun Bandung');
       expect(find.text('PILIHAN PERJALANAN'), findsOneWidget);
       expect(find.byTooltip('simpan lokasi'), findsOneWidget);
+      expect(find.textContaining(RegExp(r'^\d+ rute$')), findsNothing);
       expect(find.text('18 menit'), findsOneWidget);
       expect(find.text('Rp 5.000'), findsWidgets);
       expect(find.text('Sarijadi - Stasiun Hall'), findsWidgets);
+
+      await tester.tap(find.byTooltip('simpan lokasi'));
+      await tester.pumpAndSettle();
+      expect(find.text('Login Diperlukan'), findsOneWidget);
+      await tester.tap(find.text('Nanti'));
+      await tester.pumpAndSettle();
+      expect(find.text('PILIHAN PERJALANAN'), findsOneWidget);
     },
   );
 

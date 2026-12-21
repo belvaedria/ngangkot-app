@@ -10,7 +10,7 @@ import 'core/theme/bloc/theme_state.dart';
 import 'features/auth/data/auth_repository.dart';
 import 'features/auth/presentation/cubit/auth_cubit.dart';
 import 'features/auth/presentation/cubit/auth_state.dart';
-import 'features/auth/presentation/pages/login_page.dart';
+import 'features/auth/presentation/widgets/login_required_dialog.dart';
 import 'features/education/data/education_local_storage.dart';
 import 'features/education/data/education_repository.dart';
 import 'features/education/presentation/cubit/education_cubit.dart';
@@ -194,11 +194,7 @@ class _ProfilePage extends StatelessWidget {
                     ),
                     onPressed: () {
                       if (user == null) {
-                        Navigator.of(context).push(
-                          MaterialPageRoute<bool>(
-                            builder: (_) => const LoginPage(),
-                          ),
-                        );
+                        requireLogin(context);
                       } else {
                         context.read<AuthCubit>().logout();
                       }
@@ -224,19 +220,15 @@ class _ProfilePage extends StatelessWidget {
                   title: const Text('Riwayat perjalanan'),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () async {
-                  if (user == null) {
-                    final loggedIn = await Navigator.of(context).push<bool>(
-                      MaterialPageRoute(builder: (_) => const LoginPage()),
+                    if (!await requireLogin(context) || !context.mounted) {
+                      return;
+                    }
+                    await Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const SearchHistoryPage(),
+                      ),
                     );
-                    if (loggedIn != true || !context.mounted) return;
-                  }
-                  if (!context.mounted) return;
-                  await Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const SearchHistoryPage(),
-                    ),
-                  );
-                },
+                  },
                 ),
                 const Divider(height: 1, indent: 16, endIndent: 16),
                 ListTile(

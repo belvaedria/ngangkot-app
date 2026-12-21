@@ -13,7 +13,7 @@ import '../../data/models/navigasi_response.dart';
 import '../../data/models/place_prediction.dart';
 import '../../data/repositories/places_repository.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
-import '../../../auth/presentation/pages/login_page.dart';
+import '../../../auth/presentation/widgets/login_required_dialog.dart';
 import '../bloc/saved_places_cubit.dart';
 import '../bloc/navigasi_bloc.dart';
 import '../bloc/navigasi_event.dart';
@@ -564,11 +564,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
 
   Future<void> _saveDestination(PlaceDetails place) async {
     if (_saving) return;
-    if (!context.read<AuthCubit>().state.isAuthenticated) {
-      final loggedIn = await Navigator.of(context)
-          .push<bool>(MaterialPageRoute(builder: (_) => const LoginPage()));
-      if (!mounted || loggedIn != true) return;
-    }
+    if (!await requireLogin(context) || !mounted) return;
     setState(() => _saving = true);
     try {
       final cubit = context.read<SavedPlacesCubit>();

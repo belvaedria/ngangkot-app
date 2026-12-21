@@ -27,59 +27,35 @@ class AuthCubit extends Cubit<AuthState> {
     );
   }
 
-  Future<bool> login({
-    required String email,
-    required String password,
-  }) async {
-    emit(state.copyWith(isSubmitting: true, clearError: true));
-    try {
-      final session = await repository.login(
-        email: email,
-        password: password,
+  Future<bool> login({required String email, required String password}) =>
+      _authenticate(
+        AuthForm.login,
+        () => repository.login(email: email, password: password),
       );
-      if (isClosed) return false;
-      emit(
-        state.copyWith(
-          user: session.user,
-          token: session.token,
-          isSubmitting: false,
-          restored: true,
-          clearError: true,
-        ),
-      );
-      return true;
-    } on AuthException catch (error) {
-      if (!isClosed) {
-        emit(state.copyWith(isSubmitting: false, errorMessage: error.message));
-      }
-      return false;
-    } catch (_) {
-      if (!isClosed) {
-        emit(
-          state.copyWith(
-            isSubmitting: false,
-            errorMessage: 'Gagal masuk ke akun.',
-          ),
-        );
-      }
-      return false;
-    }
-  }
 
   Future<bool> register({
     required String name,
     required String email,
     required String password,
     required String passwordConfirmation,
-  }) async {
+  }) => _authenticate(
+    AuthForm.register,
+    () => repository.register(
+      name: name,
+      email: email,
+      password: password,
+      passwordConfirmation: passwordConfirmation,
+    ),
+  );
+
+  Future<bool> _authenticate(
+    AuthForm form,
+    Future<AuthSession> Function() submit,
+  ) async {
+    if (state.isSubmitting || isClosed) return false;
     emit(state.copyWith(isSubmitting: true, clearError: true));
     try {
-      final session = await repository.register(
-        name: name,
-        email: email,
-        password: password,
-        passwordConfirmation: passwordConfirmation,
-      );
+      final session = await submit();
       if (isClosed) return false;
       emit(
         state.copyWith(
@@ -91,20 +67,20 @@ class AuthCubit extends Cubit<AuthState> {
         ),
       );
       return true;
-    } on AuthException catch (error) {
-      if (!isClosed) {
-        emit(state.copyWith(isSubmitting: false, errorMessage: error.message));
-      }
-      return false;
-    } catch (_) {
-      if (!isClosed) {
-        emit(
-          state.copyWith(
-            isSubmitting: false,
-            errorMessage: 'Gagal membuat akun baru.',
-          ),
-        );
-      }
+    } catch (error) {
+      if (isClosed) return false;
+      final message = error is AuthException
+          ? error.message
+          : switch (form) {
+              AuthForm.login => 'Gagal masuk ke akun.',
+              AuthForm.register => 'Gagal membuat akun baru.',
+            };
+      emit(
+        state.copyWith(
+          isSubmitting: false,
+          failure: (form: form, message: message),
+        ),
+      );
       return false;
     }
   }
@@ -116,6 +92,7 @@ class AuthCubit extends Cubit<AuthState> {
   }
 
   void clearError() {
+    if (state.failure == null) return;
     emit(state.copyWith(clearError: true));
   }
 }

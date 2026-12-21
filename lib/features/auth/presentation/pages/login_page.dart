@@ -46,11 +46,19 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   Future<void> _openRegister() async {
+    final auth = context.read<AuthCubit>();
     final registered = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => const RegisterPage()),
+      MaterialPageRoute(
+        builder: (_) => BlocProvider.value(
+          value: auth,
+          child: const RegisterPage(),
+        ),
+      ),
     );
 
-    if (registered == true && mounted) {
+    if (!mounted) return;
+    auth.clearError();
+    if (registered == true) {
       Navigator.of(context).pop(true);
     }
   }
@@ -78,6 +86,7 @@ class _LoginPageState extends State<LoginPage> {
       ),
       body: BlocBuilder<AuthCubit, AuthState>(
         builder: (context, state) {
+          final error = state.errorFor(AuthForm.login);
           return Center(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(20),
@@ -92,6 +101,7 @@ class _LoginPageState extends State<LoginPage> {
                   ),
                   child: Form(
                     key: _formKey,
+                    onChanged: context.read<AuthCubit>().clearError,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -130,7 +140,7 @@ class _LoginPageState extends State<LoginPage> {
                           ),
                         ),
                         const SizedBox(height: 22),
-                        if (state.errorMessage != null) ...[
+                        if (error != null) ...[
                           Container(
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
@@ -141,7 +151,7 @@ class _LoginPageState extends State<LoginPage> {
                               ),
                             ),
                             child: Text(
-                              state.errorMessage!,
+                              error,
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: const Color(0xFFB91C1C),
                                 fontWeight: FontWeight.w600,

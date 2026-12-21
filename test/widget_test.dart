@@ -24,30 +24,41 @@ void main() {
     expect(find.text('Mau ke mana hari ini?'), findsOneWidget);
   });
 
-  testWidgets(
-    'Tamu perlu login untuk lokasi tersimpan dan bisa mengakses riwayat dari Profil',
-    (tester) async {
-      SharedPreferences.setMockInitialValues({});
-      tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(390, 844);
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      await tester.pumpWidget(const NgangkotApp());
-      await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.menu_rounded));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Lokasi tersimpan'));
-      await tester.pumpAndSettle();
-      expect(find.text('Login Diperlukan'), findsOneWidget);
-      await tester.tap(find.text('Nanti'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Profil'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Riwayat perjalanan'));
-      await tester.pumpAndSettle();
-      expect(find.text('Belum ada riwayat perjalanan.'), findsOneWidget);
-    },
-  );
+  testWidgets('Drawer, Profil dan riwayat menampilkan dialog login yang sama', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(const NgangkotApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.menu_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('Rute favorit'), findsNothing);
+    await tester.tap(find.text('Lokasi tersimpan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Login Diperlukan'), findsOneWidget);
+    await tester.tap(find.text('Nanti'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Profil'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Masuk atau daftar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Login Diperlukan'), findsOneWidget);
+    await tester.tap(find.text('Masuk / Daftar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Masuk Akun'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Riwayat perjalanan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Login Diperlukan'), findsOneWidget);
+    await tester.tap(find.text('Nanti'));
+    await tester.pumpAndSettle();
+    expect(find.text('Masuk atau daftar'), findsOneWidget);
+  });
 
   testWidgets(
     'Panel tambah siap mengetik dan tidak menampilkan lokasi statis',

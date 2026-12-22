@@ -6,6 +6,7 @@ import '../bloc/trayek_bloc.dart';
 import '../bloc/trayek_event.dart';
 import '../bloc/trayek_state.dart';
 import '../pages/trayek_detail_page.dart';
+import '../route_colors.dart';
 
 class TrayekListView extends StatelessWidget {
   const TrayekListView({super.key});
@@ -55,6 +56,7 @@ class TrayekListView extends StatelessWidget {
                 return const _TrayekSource();
               }
               final trayek = state.trayeks[index];
+              final badgeColor = trayekColor(trayek.warnaAngkot);
 
               return Card(
                 clipBehavior: Clip.antiAlias,
@@ -64,12 +66,15 @@ class TrayekListView extends StatelessWidget {
                     vertical: 8,
                   ),
                   leading: CircleAvatar(
-                    backgroundColor: Color(
-                      0xFF000000 | (int.tryParse(trayek.warnaAngkot.replaceFirst('#', ''), radix: 16) ?? 0x2563EB),
-                    ),
+                    backgroundColor: badgeColor,
+                    foregroundColor: textOnTrayek(badgeColor),
                     child: Text(
-                      trayek.kodeTrayek.length >= 2 ? trayek.kodeTrayek.substring(trayek.kodeTrayek.length - 2) : trayek.kodeTrayek,
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                      trayek.kodeTrayek.length >= 2
+                          ? trayek.kodeTrayek.substring(
+                              trayek.kodeTrayek.length - 2,
+                            )
+                          : trayek.kodeTrayek,
+                      style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
                   ),
                   title: Text(

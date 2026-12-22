@@ -9,6 +9,8 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 import '../../data/models/trayek_model.dart';
 import '../../data/models/route_geometry_parser.dart';
+import '../route_colors.dart';
+import 'route_map_style.dart';
 
 class RouteMapView extends StatefulWidget {
   final TrayekModel trayek;
@@ -33,9 +35,7 @@ class _RouteMapViewState extends State<RouteMapView> {
   DateTime? _lastSuccess;
   final Map<int, BitmapDescriptor> _vehicleIcons = {};
 
-  Color get _routeColor => Color(0xFF000000 | (int.tryParse(
-    widget.trayek.warnaAngkot.replaceFirst('#', ''), radix: 16,
-  ) ?? 0x2563EB));
+  Color get _routeColor => trayekColor(widget.trayek.warnaAngkot);
 
   Future<BitmapDescriptor> _vehicleIcon(Color color) async {
     final key = color.value;
@@ -145,7 +145,7 @@ class _RouteMapViewState extends State<RouteMapView> {
   Future<void> _fitRoute() async {
     final controller = _mapController;
 
-    if (controller == null || _coordinates.isEmpty) {
+    if (!mounted || controller == null || _coordinates.isEmpty) {
       return;
     }
 
@@ -189,16 +189,10 @@ class _RouteMapViewState extends State<RouteMapView> {
     final firstPoint = _coordinates.first;
     final lastPoint = _coordinates.last;
 
-    final parsedColor = int.tryParse(
-      widget.trayek.warnaAngkot.replaceFirst('#', ''),
-      radix: 16,
-    );
-
-    final routeColor = Color(
-      0xFF000000 | (parsedColor ?? 0x002563EB),
-    );
+    final routeColor = Theme.of(context).colorScheme.routeLine(_routeColor);
 
     return GoogleMap(
+      style: routeMapStyle(context),
       initialCameraPosition: CameraPosition(
         target: firstPoint,
         zoom: 14,
@@ -318,8 +312,6 @@ class _NearbyAngkotMapState extends State<NearbyAngkotMap> {
   }
 
 
-  Color _color(String hex) => Color(0xFF000000 | (int.tryParse(hex.replaceFirst('#', ''), radix: 16) ?? 0x2563EB));
-
   @override
   void initState() {
     super.initState();
@@ -403,7 +395,7 @@ class _NearbyAngkotMapState extends State<NearbyAngkotMap> {
           final route = TrayekModel.fromJson(Map<String, dynamic>.from(raw as Map));
           routes[route.kodeTrayek] = route;
           final points = RouteGeometryParser.parse(route.ruteJson).map((p) => LatLng(p.latitude, p.longitude)).toList();
-          if (points.length > 1) lines.add(Polyline(polylineId: PolylineId(route.kodeTrayek), points: points, color: _color(route.warnaAngkot), width: 4));
+          if (points.length > 1) lines.add(Polyline(polylineId: PolylineId(route.kodeTrayek), points: points, color: trayekColor(route.warnaAngkot), width: 4));
         }
         if (!mounted) return;
         _routes.addAll(routes);
@@ -417,7 +409,7 @@ class _NearbyAngkotMapState extends State<NearbyAngkotMap> {
         if (lat == null || lng == null || !lat.isFinite || !lng.isFinite || lat.abs() > 90 || lng.abs() > 180) continue;
         final code = '${item['kode_trayek']}';
         final route = _routes[code];
-        final icon = await vehicleIcon(_color(route?.warnaAngkot ?? '#2563EB'));
+        final icon = await vehicleIcon(trayekColor(route?.warnaAngkot));
         final number = code.length >= 2 ? code.substring(code.length - 2) : code;
         markers.add(Marker(markerId: MarkerId('angkot-${item['id']}'), position: LatLng(lat, lng), icon: icon, anchor: const Offset(.5, .5), infoWindow: InfoWindow(title: '$number • ${item['plat_nomor']}', snippet: lastUpdate(item['updated_at']))));
       }
@@ -439,11 +431,16 @@ class _NearbyAngkotMapState extends State<NearbyAngkotMap> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Stack(fit: StackFit.expand, children: [
       GoogleMap(
+        style: routeMapStyle(context),
         initialCameraPosition: CameraPosition(target: _position ?? const LatLng(-6.914744, 107.609810), zoom: widget.preview ? 15 : 13),
         onMapCreated: (controller) { _controller = controller; if (!_centered) _center(); },
-        polylines: _lines,
+        polylines: colors.isDark
+            ? {for (final line in _lines)
+                line.copyWith(colorParam: colors.routeLine(line.color))}
+            : _lines,
         markers: {
           ..._vehicles,
           if (_position != null && _dot != null)

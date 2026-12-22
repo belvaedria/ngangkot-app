@@ -18,6 +18,8 @@ import '../bloc/saved_places_cubit.dart';
 import '../bloc/navigasi_bloc.dart';
 import '../bloc/navigasi_event.dart';
 import '../bloc/navigasi_state.dart';
+import '../maps/route_map_style.dart';
+import '../route_colors.dart';
 import '../widgets/navigasi_results_sheet.dart';
 import '../widgets/navigasi_search_card.dart';
 
@@ -167,7 +169,6 @@ class _NavigasiPageState extends State<NavigasiPage> {
   @override
   void dispose() {
     _positionSubscription?.cancel();
-    _mapController?.dispose();
     _originFocusNode.removeListener(_handleFocusChange);
     _destinationFocusNode.removeListener(_handleFocusChange);
     _originFocusNode.dispose();
@@ -751,7 +752,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
     }
   }
 
-  Set<Polyline> _buildPolylines(List<NavigasiRoute> allRoutes) {
+  Set<Polyline> _buildPolylines(ColorScheme colors) {
     final result = <Polyline>{};
 
     // Render only the selected route to avoid misleading overlapping lines.
@@ -770,7 +771,9 @@ class _NavigasiPageState extends State<NavigasiPage> {
             Polyline(
               polylineId: PolylineId('walk_${i}_$j'),
               points: dashes[j],
-              color: const Color(0xFF80868B),
+              color: colors.isDark
+                  ? colors.onSurfaceVariant
+                  : const Color(0xFF80868B),
               width: 5,
               zIndex: 20,
               startCap: Cap.roundCap,
@@ -783,7 +786,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
           Polyline(
             polylineId: PolylineId('selected_$i'),
             points: points,
-            color: _parseColor(segment.trayekColor),
+            color: colors.routeLine(trayekColor(segment.trayekColor)),
             width: 7,
             zIndex: 10,
             startCap: Cap.roundCap,
@@ -852,18 +855,6 @@ class _NavigasiPageState extends State<NavigasiPage> {
       points.add(LatLng(lat, lng));
     }
     return points;
-  }
-
-  Color _parseColor(String? value) {
-    if (value == null || value.isEmpty) return _blue;
-
-    try {
-      var hex = value.replaceFirst('#', '');
-      if (hex.length == 6) hex = 'FF$hex';
-      return Color(int.parse(hex, radix: 16));
-    } catch (_) {
-      return _blue;
-    }
   }
 
   Set<Marker> _buildMarkers() {
@@ -948,14 +939,10 @@ class _NavigasiPageState extends State<NavigasiPage> {
         }
       },
       builder: (context, state) {
-        final routes =
-            _hasSearched &&
-                _origin != null &&
-                _destination != null &&
-                state is NavigasiSuccess
-            ? state.response.routes
-            : const <NavigasiRoute>[];
+        final colors = Theme.of(context).colorScheme;
         final hasBothEndpoints = _origin != null && _destination != null;
+        final showSavedPlaces =
+            context.watch<AuthCubit?>()?.state.isAuthenticated == true;
         final hideBottomSheet = _activeField != null || _mapPickTarget != null;
 
         return Scaffold(
@@ -963,6 +950,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
           body: Stack(
             children: [
               GoogleMap(
+                style: routeMapStyle(context),
                 initialCameraPosition: const CameraPosition(
                   target: _bandung,
                   zoom: 13,
@@ -991,7 +979,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
                 compassEnabled: false,
                 mapToolbarEnabled: false,
                 markers: _buildMarkers(),
-                polylines: _buildPolylines(routes),
+                polylines: _buildPolylines(colors),
               ),
 
               SafeArea(
@@ -1040,9 +1028,13 @@ class _NavigasiPageState extends State<NavigasiPage> {
               ),
 
               if (_mapPickTarget != null) ...[
-                const Center(
+                Center(
                   child: IgnorePointer(
-                    child: Icon(Icons.add_location_alt, size: 40, color: _blue),
+                    child: Icon(
+                      Icons.add_location_alt,
+                      size: 40,
+                      color: colors.routeAccent,
+                    ),
                   ),
                 ),
                 Positioned(
@@ -1059,9 +1051,15 @@ class _NavigasiPageState extends State<NavigasiPage> {
                 ),
               ],
               if (!hideBottomSheet)
-                Positioned(
-                  right: 16,
-                  bottom: hasBothEndpoints ? 320 : 250,
+                CustomSingleChildLayout(
+                  delegate: _MapControlsLayout(
+                    controller: _sheetController,
+                    searchBottom: MediaQuery.paddingOf(context).top + 120,
+                    initialSize: NavigasiResultsSheet.initialSize(
+                      hasBothEndpoints: hasBothEndpoints,
+                      showSavedPlaces: showSavedPlaces,
+                    ),
+                  ),
                   child: PointerInterceptor(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -1070,8 +1068,8 @@ class _NavigasiPageState extends State<NavigasiPage> {
                           FloatingActionButton.small(
                             heroTag: 'fit_route',
                             tooltip: 'Tampilkan seluruh rute',
-                            backgroundColor: Colors.white,
-                            foregroundColor: _blue,
+                            backgroundColor: colors.mapControl,
+                            foregroundColor: colors.routeAccent,
                             onPressed: () => _fitRouteBounds(_selectedRoute!),
                             child: const Icon(
                               Icons.center_focus_strong_rounded,
@@ -1082,8 +1080,8 @@ class _NavigasiPageState extends State<NavigasiPage> {
                         FloatingActionButton.small(
                           heroTag: 'my_location',
                           tooltip: 'Gunakan Lokasi Anda',
-                          backgroundColor: Colors.white,
-                          foregroundColor: _blue,
+                          backgroundColor: colors.mapControl,
+                          foregroundColor: colors.routeAccent,
                           onPressed: _useCurrentLocationAsOrigin,
                           child: const Icon(Icons.my_location_rounded),
                         ),
@@ -1105,9 +1103,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
                   selectedRouteIndex: _selectedRouteIndex,
                   onSelectRoute: _selectRoute,
                   onSelectDestination: _selectDestination,
-                  showSavedPlaces:
-                      context.watch<AuthCubit?>()?.state.isAuthenticated ==
-                      true,
+                  showSavedPlaces: showSavedPlaces,
                   bookmark: _bookmark(context),
                   onPickDestinationOnMap: () =>
                       _toggleMapPickMode(NavigasiLocationField.destination),
@@ -1119,4 +1115,34 @@ class _NavigasiPageState extends State<NavigasiPage> {
       },
     );
   }
+}
+
+/// Follow the sheet during layout, including when it resizes during a search.
+class _MapControlsLayout extends SingleChildLayoutDelegate {
+  _MapControlsLayout({
+    required this.controller,
+    required this.searchBottom,
+    required this.initialSize,
+  }) : super(relayout: controller);
+
+  final DraggableScrollableController controller;
+  final double searchBottom;
+  final double initialSize;
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) {
+    final extent = controller.isAttached ? controller.size : initialSize;
+    final top = size.height * (1 - extent) - childSize.height - 12;
+    // Let the expanded sheet cover the controls instead of covering the search.
+    return Offset(
+      size.width - childSize.width - 16,
+      top >= searchBottom ? top : size.height - childSize.height,
+    );
+  }
+
+  @override
+  bool shouldRelayout(_MapControlsLayout oldDelegate) =>
+      controller != oldDelegate.controller ||
+      initialSize != oldDelegate.initialSize ||
+      searchBottom != oldDelegate.searchBottom;
 }

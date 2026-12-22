@@ -8,6 +8,7 @@ import '../../data/models/trayek_model.dart';
 import '../bloc/last_viewed_trayek_bloc.dart';
 import '../bloc/last_viewed_trayek_state.dart';
 import '../maps/route_map_view.dart';
+import '../route_colors.dart';
 import '../widgets/angkot_map_download_button.dart';
 import 'trayek_detail_page.dart';
 
@@ -28,17 +29,6 @@ class HomePage extends StatelessWidget {
   final VoidCallback onLoginRequired;
   final VoidCallback onOpenEducation;
   final VoidCallback onOpenMenu;
-
-  static const Color _ink = Color(0xFF102A43);
-  static const Color _muted = Color(0xFF667B91);
-  static const Color _blue = Color(0xFF1769E0);
-  static const Color _line = Color(0xFFDCE7F4);
-
-  static Color _titleColor(ColorScheme colors) =>
-      colors.brightness == Brightness.dark ? colors.onSurface : _ink;
-
-  static Color _subtitleColor(ColorScheme colors) =>
-      colors.brightness == Brightness.dark ? colors.onSurfaceVariant : _muted;
 
   @override
   Widget build(BuildContext context) {
@@ -112,8 +102,7 @@ class _WelcomeSection extends StatelessWidget {
       (auth) => auth.state.greetingName,
     );
     final theme = Theme.of(context);
-    final dark = theme.brightness == Brightness.dark;
-    final ink = HomePage._titleColor(theme.colorScheme);
+    final ink = theme.colorScheme.routeText;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -145,7 +134,7 @@ class _WelcomeSection extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: dark ? theme.colorScheme.primary : HomePage._blue,
+                    color: theme.colorScheme.routeAccent,
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 1.1,
@@ -178,6 +167,7 @@ class _SearchButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Material(
       color: Theme.of(context).cardColor,
       borderRadius: BorderRadius.circular(17),
@@ -189,18 +179,18 @@ class _SearchButton extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: 54),
           padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 14),
           decoration: BoxDecoration(
-            border: Border.all(color: HomePage._line),
+            border: Border.all(color: colors.routeBorder),
             borderRadius: BorderRadius.circular(17),
           ),
-          child: const Row(
+          child: Row(
             children: [
-              Icon(Icons.search_rounded, color: HomePage._blue, size: 22),
-              SizedBox(width: 11),
+              Icon(Icons.search_rounded, color: colors.routeAccent, size: 22),
+              const SizedBox(width: 11),
               Expanded(
                 child: Text(
                   'Cari lokasi, jalan, dan lainnya',
                   style: TextStyle(
-                    color: HomePage._muted,
+                    color: colors.routeHint,
                     fontSize: 12,
                     fontWeight: FontWeight.w500,
                   ),
@@ -222,6 +212,7 @@ class _MapPreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return ClipRRect(
       borderRadius: BorderRadius.circular(23),
       child: SizedBox(
@@ -235,14 +226,14 @@ class _MapPreview extends StatelessWidget {
               left: 12,
               bottom: 12,
               child: PointerInterceptor(child: Material(
-                color: Colors.white.withValues(alpha: 0.96),
+                color: colors.mapControl.withValues(alpha: 0.96),
                 borderRadius: BorderRadius.circular(12),
                 elevation: 2,
                 child: InkWell(
                   onTap: onTap,
                   borderRadius: BorderRadius.circular(12),
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
                       horizontal: 11,
                       vertical: 9,
                     ),
@@ -251,14 +242,14 @@ class _MapPreview extends StatelessWidget {
                       children: [
                         Icon(
                           Icons.map_outlined,
-                          color: HomePage._blue,
+                          color: colors.routeAccent,
                           size: 17,
                         ),
-                        SizedBox(width: 7),
+                        const SizedBox(width: 7),
                         Text(
                           'Lihat angkot sekitar',
                           style: TextStyle(
-                            color: HomePage._ink,
+                            color: colors.routeText,
                             fontSize: 10,
                             fontWeight: FontWeight.w700,
                           ),
@@ -310,14 +301,14 @@ class _LastViewedTrayekCard extends StatelessWidget {
                 vertical: 12,
               ),
               decoration: BoxDecoration(
-                border: Border.all(color: HomePage._line),
+                border: Border.all(color: colors.routeBorder),
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.history_rounded,
-                    color: HomePage._blue,
+                    color: colors.routeAccent,
                     size: 19,
                   ),
                   const SizedBox(width: 10),
@@ -330,7 +321,7 @@ class _LastViewedTrayekCard extends StatelessWidget {
                               Text(
                                 'Trayek terakhir dilihat',
                                 style: TextStyle(
-                                  color: HomePage._titleColor(colors),
+                                  color: colors.routeText,
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700,
                                 ),
@@ -339,7 +330,7 @@ class _LastViewedTrayekCard extends StatelessWidget {
                               Text(
                                 'Belum ada trayek yang dilihat',
                                 style: TextStyle(
-                                  color: HomePage._subtitleColor(colors),
+                                  color: colors.routeHint,
                                   fontSize: 10,
                                 ),
                               ),
@@ -351,8 +342,8 @@ class _LastViewedTrayekCard extends StatelessWidget {
                   Icon(
                     Icons.chevron_right_rounded,
                     color: trayek == null
-                        ? HomePage._muted
-                        : HomePage._blue,
+                        ? colors.routeHint
+                        : colors.routeAccent,
                     size: 21,
                   ),
                 ],
@@ -370,30 +361,9 @@ class _LastViewedTrayekInfo extends StatelessWidget {
 
   final TrayekModel trayek;
 
-  Color _parseTrayekColor(String value) {
-    try {
-      var hex = value.trim().replaceFirst('#', '');
-      if (hex.startsWith('0x') || hex.startsWith('0X')) {
-        hex = hex.substring(2);
-      }
-
-      if (hex.length == 6) {
-        hex = 'FF$hex';
-      }
-
-      if (hex.length == 8) {
-        return Color(int.parse(hex, radix: 16));
-      }
-    } catch (_) {
-      // Gunakan warna default jika format warna API tidak valid.
-    }
-
-    return const Color(0xFF2563EB);
-  }
-
   @override
   Widget build(BuildContext context) {
-    final badgeColor = _parseTrayekColor(trayek.warnaAngkot);
+    final badgeColor = trayekColor(trayek.warnaAngkot);
     final colors = Theme.of(context).colorScheme;
 
     return Column(
@@ -403,7 +373,7 @@ class _LastViewedTrayekInfo extends StatelessWidget {
         Text(
           'Trayek terakhir dilihat',
           style: TextStyle(
-            color: HomePage._subtitleColor(colors),
+            color: colors.routeHint,
             fontSize: 10,
             fontWeight: FontWeight.w600,
           ),
@@ -422,8 +392,8 @@ class _LastViewedTrayekInfo extends StatelessWidget {
               ),
               child: Text(
                 trayek.kodeTrayek,
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: textOnTrayek(badgeColor),
                   fontSize: 10,
                   fontWeight: FontWeight.w800,
                 ),
@@ -436,7 +406,7 @@ class _LastViewedTrayekInfo extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  color: HomePage._titleColor(colors),
+                  color: colors.routeText,
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
                 ),
@@ -589,7 +559,7 @@ class _SectionHeading extends StatelessWidget {
       child: Text(
         title,
         style: theme.textTheme.titleMedium?.copyWith(
-          color: HomePage._titleColor(theme.colorScheme),
+          color: theme.colorScheme.routeText,
           fontWeight: FontWeight.w800,
           letterSpacing: -0.4,
         ),
@@ -618,7 +588,7 @@ class _TransportCard extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
-    final accent = dark ? colors.primary : HomePage._blue;
+    final accent = colors.routeAccent;
     return Material(
       color: dark ? colors.surfaceContainerHigh : const Color(0xFFEAF3FF),
       borderRadius: BorderRadius.circular(22),
@@ -654,7 +624,7 @@ class _TransportCard extends StatelessWidget {
                     Text(
                       title,
                       style: TextStyle(
-                        color: HomePage._titleColor(colors),
+                        color: colors.routeText,
                         fontSize: 13,
                         fontWeight: FontWeight.w800,
                       ),

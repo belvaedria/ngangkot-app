@@ -6,6 +6,7 @@ import '../../data/models/navigasi_segment.dart';
 import '../../data/models/place_prediction.dart';
 import '../../data/models/popular_destinations.dart';
 import '../bloc/navigasi_state.dart';
+import '../route_colors.dart';
 import 'saved_places_panel.dart';
 
 class NavigasiResultsSheet extends StatelessWidget {
@@ -26,7 +27,13 @@ class NavigasiResultsSheet extends StatelessWidget {
     required this.onRetrySearch,
   });
 
-  static const Color _blue = Color(0xFF1769E0);
+  static double initialSize({
+    required bool hasBothEndpoints,
+    required bool showSavedPlaces,
+  }) {
+    if (hasBothEndpoints) return 0.44;
+    return showSavedPlaces ? 0.40 : 0.30;
+  }
 
   final DraggableScrollableController controller;
   final NavigasiState state;
@@ -44,25 +51,28 @@ class NavigasiResultsSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     final isResultPhase = hasBothEndpoints;
-    final initialPanelSize = showSavedPlaces ? 0.40 : 0.30;
+    final initialPanelSize = initialSize(
+      hasBothEndpoints: hasBothEndpoints,
+      showSavedPlaces: showSavedPlaces,
+    );
 
     return DraggableScrollableSheet(
       controller: controller,
-      initialChildSize: isResultPhase ? 0.44 : initialPanelSize,
+      initialChildSize: initialPanelSize,
       minChildSize: isResultPhase ? 0.16 : 0.13,
       maxChildSize: isResultPhase ? 0.85 : 0.62,
       snap: true,
       snapSizes: isResultPhase
-          ? const [0.16, 0.44, 0.85]
+          ? [0.16, initialPanelSize, 0.85]
           : [0.13, initialPanelSize, 0.62],
       builder: (context, scrollController) {
         return PointerInterceptor(
           child: Container(
+            clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
-              color: Theme.of(context).brightness == Brightness.dark
-                  ? Theme.of(context).colorScheme.surface
-                  : Colors.white,
+              color: colors.routePanel,
               borderRadius: const BorderRadius.vertical(
                 top: Radius.circular(25),
               ),
@@ -83,7 +93,7 @@ class NavigasiResultsSheet extends StatelessWidget {
                     width: 42,
                     height: 5,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFCBD5E1),
+                      color: colors.sheetHandle,
                       borderRadius: BorderRadius.circular(10),
                     ),
                   ),
@@ -228,13 +238,15 @@ class NavigasiResultsSheet extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 4),
               child: Row(
                 children: [
-                  const CircleAvatar(
+                  CircleAvatar(
                     radius: 17,
-                    backgroundColor: Color(0xFFEFF6FF),
+                    backgroundColor: colors.routeIconBackground,
                     child: Icon(
                       Icons.location_on_outlined,
                       size: 18,
-                      color: _blue,
+                      color: colors.isDark
+                          ? colors.onPrimaryContainer
+                          : colors.routeAccent,
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -354,6 +366,14 @@ class _RouteOptionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isBest = index == 0;
+    final colors = Theme.of(context).colorScheme;
+    final card = colors.isDark ? colors.surfaceContainer : colors.surface;
+    final background = selected
+        ? Color.alphaBlend(
+            colors.primary.withValues(alpha: colors.isDark ? 0.12 : 0.05),
+            colors.routePanel,
+          )
+        : card;
 
     return GestureDetector(
       onTap: onTap,
@@ -362,13 +382,9 @@ class _RouteOptionCard extends StatelessWidget {
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: selected
-              ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.05)
-              : Theme.of(context).colorScheme.surface,
+          color: background,
           border: Border.all(
-            color: selected
-                ? NavigasiResultsSheet._blue
-                : Theme.of(context).colorScheme.outlineVariant,
+            color: selected ? colors.routeAccent : colors.outlineVariant,
             width: selected ? 1.6 : 1,
           ),
           borderRadius: BorderRadius.circular(18),
@@ -382,17 +398,15 @@ class _RouteOptionCard extends StatelessWidget {
                   isBest ? Icons.auto_awesome_rounded : Icons.alt_route_rounded,
                   size: 15,
                   color: selected
-                      ? NavigasiResultsSheet._blue
-                      : Theme.of(context).colorScheme.onSurfaceVariant,
+                      ? colors.routeAccent
+                      : colors.onSurfaceVariant,
                 ),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
                     _routeBadgeLabel(route, index),
                     style: TextStyle(
-                      color: selected
-                          ? NavigasiResultsSheet._blue
-                          : const Color(0xFF102A43),
+                      color: selected ? colors.routeAccent : colors.routeText,
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                     ),
@@ -406,14 +420,20 @@ class _RouteOptionCard extends StatelessWidget {
                     ),
                     decoration: BoxDecoration(
                       color: selected
-                          ? NavigasiResultsSheet._blue
-                          : const Color(0xFF102A43),
+                          ? colors.routeAccent
+                          : colors.isDark
+                          ? colors.secondaryContainer
+                          : colors.routeText,
                       borderRadius: BorderRadius.circular(20),
                     ),
-                    child: const Text(
+                    child: Text(
                       'Terbaik',
                       style: TextStyle(
-                        color: Colors.white,
+                        color: selected
+                            ? colors.onRouteAccent
+                            : colors.isDark
+                            ? colors.onSecondaryContainer
+                            : Colors.white,
                         fontSize: 10,
                         fontWeight: FontWeight.w700,
                       ),
@@ -422,7 +442,7 @@ class _RouteOptionCard extends StatelessWidget {
                 else if (selected)
                   Icon(
                     Icons.check_circle_rounded,
-                    color: Theme.of(context).colorScheme.primary,
+                    color: colors.primary,
                     size: 19,
                   ),
               ],
@@ -440,7 +460,7 @@ class _RouteOptionCard extends StatelessWidget {
                       Text(
                         '${route.totalDurationMin} menit',
                         style: TextStyle(
-                          color: Theme.of(context).colorScheme.onSurface,
+                          color: colors.onSurface,
                           fontSize: 20,
                           fontWeight: FontWeight.w800,
                         ),
@@ -448,7 +468,7 @@ class _RouteOptionCard extends StatelessWidget {
                       Text(
                         _formatDistance(route.totalDistanceM),
                         style: TextStyle(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          color: colors.onSurfaceVariant,
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
                         ),
@@ -460,7 +480,7 @@ class _RouteOptionCard extends StatelessWidget {
                 Text(
                   route.totalFareLabel,
                   style: TextStyle(
-                    color: Theme.of(context).colorScheme.primary,
+                    color: colors.primary,
                     fontSize: 15,
                     fontWeight: FontWeight.w800,
                   ),
@@ -468,10 +488,13 @@ class _RouteOptionCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 10),
-            _SegmentChipStrip(segments: route.segments),
+            _SegmentChipStrip(segments: route.segments, background: background),
             if (selected) ...[
               const Divider(height: 22),
-              ...route.segments.map((seg) => _SegmentDetailRow(segment: seg)),
+              ...route.segments.map(
+                (seg) =>
+                    _SegmentDetailRow(segment: seg, background: background),
+              ),
             ],
           ],
         ),
@@ -506,7 +529,9 @@ class _RouteOptionCard extends StatelessWidget {
 }
 
 class _SegmentChipStrip extends StatelessWidget {
-  const _SegmentChipStrip({required this.segments});
+  const _SegmentChipStrip({required this.segments, required this.background});
+
+  final Color background;
 
   final List<NavigasiSegment> segments;
 
@@ -529,21 +554,17 @@ class _SegmentChipStrip extends StatelessWidget {
         );
       }
 
-      final color = seg.isWalking
-          ? const Color(0xFF475569)
-          : _parseTrayekColor(seg.trayekColor);
+      final palette = _segmentColors(context, seg, background);
 
       widgets.add(
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
           decoration: BoxDecoration(
-            color: seg.isWalking
-                ? const Color(0xFFF1F5F9)
-                : color.withValues(alpha: 0.12),
+            color: palette.fill,
             borderRadius: BorderRadius.circular(10),
             border: seg.isWalking
                 ? null
-                : Border.all(color: color.withValues(alpha: 0.35)),
+                : Border.all(color: palette.ink.withValues(alpha: 0.35)),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -553,7 +574,7 @@ class _SegmentChipStrip extends StatelessWidget {
                     ? Icons.directions_walk_rounded
                     : Icons.directions_bus_rounded,
                 size: 13,
-                color: color,
+                color: palette.ink,
               ),
               const SizedBox(width: 4),
               ConstrainedBox(
@@ -567,7 +588,7 @@ class _SegmentChipStrip extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: seg.isWalking ? const Color(0xFF102A43) : color,
+                    color: palette.ink,
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                   ),
@@ -589,16 +610,16 @@ class _SegmentChipStrip extends StatelessWidget {
 }
 
 class _SegmentDetailRow extends StatelessWidget {
-  const _SegmentDetailRow({required this.segment});
+  const _SegmentDetailRow({required this.segment, required this.background});
+
+  final Color background;
 
   final NavigasiSegment segment;
 
   @override
   Widget build(BuildContext context) {
     final isWalking = segment.isWalking;
-    final color = isWalking
-        ? const Color(0xFF64748B)
-        : _parseTrayekColor(segment.trayekColor);
+    final palette = _segmentColors(context, segment, background);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -609,14 +630,14 @@ class _SegmentDetailRow extends StatelessWidget {
             width: 28,
             height: 28,
             decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.12),
+              color: palette.fill,
               borderRadius: BorderRadius.circular(9),
             ),
             child: Icon(
               isWalking
                   ? Icons.directions_walk_rounded
                   : Icons.directions_bus_rounded,
-              color: color,
+              color: palette.ink,
               size: 16,
             ),
           ),
@@ -684,7 +705,11 @@ class _MessageStatePanel extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 14),
       child: Column(
         children: [
-          Icon(icon, color: NavigasiResultsSheet._blue, size: 34),
+          Icon(
+            icon,
+            color: Theme.of(context).colorScheme.routeAccent,
+            size: 34,
+          ),
           const SizedBox(height: 10),
           Text(
             message,
@@ -716,16 +741,23 @@ class _MessageStatePanel extends StatelessWidget {
   }
 }
 
-Color _parseTrayekColor(String? value) {
-  if (value == null || value.isEmpty) return NavigasiResultsSheet._blue;
-
-  try {
-    var hex = value.trim().replaceFirst('#', '');
-    if (hex.length == 6) hex = 'FF$hex';
-    return Color(int.parse(hex, radix: 16));
-  } catch (_) {
-    return NavigasiResultsSheet._blue;
+({Color fill, Color ink}) _segmentColors(
+  BuildContext context,
+  NavigasiSegment segment,
+  Color background,
+) {
+  final colors = Theme.of(context).colorScheme;
+  if (segment.isWalking) {
+    return (
+      fill: colors.isDark
+          ? colors.surfaceContainerHighest
+          : const Color(0xFFF1F5F9),
+      ink: colors.routeText,
+    );
   }
+  final route = trayekColor(segment.trayekColor);
+  final fill = Color.alphaBlend(route.withValues(alpha: 0.12), background);
+  return (fill: fill, ink: legibleTrayekColor(route, fill));
 }
 
 String _formatDistance(int meters) {

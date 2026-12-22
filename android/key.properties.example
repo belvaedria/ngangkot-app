@@ -1,0 +1,5 @@
+# Salin ke android/key.properties. Gunakan path absolut dengan /, termasuk di Windows.
+storeFile=C:/Users/NAMA/.ngangkot/penumpang.jks
+storePassword=
+keyAlias=ngangkot
+keyPassword=

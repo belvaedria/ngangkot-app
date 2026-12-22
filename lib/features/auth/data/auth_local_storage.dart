@@ -2,17 +2,17 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../core/network/api_config.dart';
 import 'models/auth_user.dart';
 
 class AuthLocalStorage {
-  AuthLocalStorage({
-    Future<SharedPreferences> Function()? prefsProvider,
-  }) : _prefsProvider = prefsProvider ?? SharedPreferences.getInstance;
+  AuthLocalStorage({Future<SharedPreferences> Function()? prefsProvider})
+    : _prefsProvider = prefsProvider ?? SharedPreferences.getInstance;
 
   final Future<SharedPreferences> Function() _prefsProvider;
 
-  static const String tokenKey = 'ngangkot_auth_token';
-  static const String userKey = 'ngangkot_auth_user';
+  static final tokenKey = 'ngangkot_auth_token:${ApiConfig.baseUrl}';
+  static final userKey = 'ngangkot_auth_user:${ApiConfig.baseUrl}';
 
   Future<SharedPreferences?> _safePrefs() async {
     try {

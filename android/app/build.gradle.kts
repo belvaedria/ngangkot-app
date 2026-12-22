@@ -1,8 +1,18 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+val signingFile = rootProject.file("key.properties")
+val signingValues = Properties().apply {
+    if (signingFile.isFile) signingFile.inputStream().use { load(it) }
+}
+
+val signingReady = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+    .all { !signingValues.getProperty(it).isNullOrBlank() }
 
 android {
     namespace = "com.example.mobile_ngangkot"
@@ -15,7 +25,6 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.example.mobile_ngangkot"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
@@ -29,11 +38,29 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        create("release") {
+            if (signingReady) {
+                storeFile = rootProject.file(signingValues.getProperty("storeFile"))
+                storePassword = signingValues.getProperty("storePassword")
+                keyAlias = signingValues.getProperty("keyAlias")
+                keyPassword = signingValues.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
+        }
+    }
+}
+
+// A debug certificate cannot be used to update a signed distribution.
+tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+    doFirst {
+        check(signingReady) {
+            "Siapkan android/key.properties dari key.properties.example untuk menandatangani APK rilis."
         }
     }
 }

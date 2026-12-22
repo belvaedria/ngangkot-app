@@ -1,12 +1,9 @@
 import 'package:dio/dio.dart';
 
+import 'api_config.dart';
+
 class ApiClient {
-  // Untuk Flutter Web di Chrome, Laravel lokal bisa diakses
-  // menggunakan alamat loopback laptop.
-  static const String baseUrl = String.fromEnvironment(
-    'API_BASE_URL',
-    defaultValue: 'http://127.0.0.1:8000/api',
-  );
+  static String get baseUrl => ApiConfig.baseUrl;
 
   late final Dio dio;
 

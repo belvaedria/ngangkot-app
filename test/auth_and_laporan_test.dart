@@ -10,6 +10,7 @@ import 'package:mobile_ngangkot/features/auth/data/auth_local_storage.dart';
 import 'package:mobile_ngangkot/features/auth/data/auth_repository.dart';
 import 'package:mobile_ngangkot/features/auth/data/models/auth_user.dart';
 import 'package:mobile_ngangkot/features/auth/presentation/cubit/auth_cubit.dart';
+import 'package:mobile_ngangkot/features/auth/presentation/cubit/auth_state.dart';
 import 'package:mobile_ngangkot/features/auth/presentation/pages/login_page.dart';
 import 'package:mobile_ngangkot/features/laporan/data/laporan_local_storage.dart';
 import 'package:mobile_ngangkot/features/laporan/data/laporan_repository.dart';
@@ -219,6 +220,17 @@ void main() {
     expect(cubit.state.filteredPublicReports.length, 1);
     expect(cubit.state.filteredPublicReports.first.pelapor, 'Anonim');
     await cubit.close();
+  });
+
+  test('Pesan gagal daftar hanya berlaku di form Daftar', () {
+    const message = 'Email sudah terdaftar.';
+    const state = AuthState(
+      failure: (form: AuthForm.register, message: message),
+    );
+
+    expect(state.errorFor(AuthForm.register), message);
+    expect(state.errorFor(AuthForm.login), isNull);
+    expect(state.copyWith(clearError: true).errorFor(AuthForm.register), isNull);
   });
 
   testWidgets('LoginPage & RegisterPage validasi form dan tampil rapi di Dark Mode', (

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:pointer_interceptor/pointer_interceptor.dart';
 
 import '../../../../core/network/api_client.dart';
 import '../../data/models/trayek_model.dart';
@@ -7,6 +8,7 @@ import '../../data/repositories/trayek_repository.dart';
 import '../bloc/last_viewed_trayek_bloc.dart';
 import '../bloc/last_viewed_trayek_event.dart';
 import '../maps/route_map_view.dart';
+import '../route_colors.dart';
 
 class TrayekDetailPage extends StatefulWidget {
   final TrayekModel initialTrayek;
@@ -41,9 +43,7 @@ class _TrayekDetailPageState extends State<TrayekDetailPage> {
 
     if (kodeBalik == null || kodeBalik.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Data trayek balik belum tersedia.'),
-        ),
+        const SnackBar(content: Text('Data trayek balik belum tersedia.')),
       );
       return;
     }
@@ -79,6 +79,7 @@ class _TrayekDetailPageState extends State<TrayekDetailPage> {
   @override
   Widget build(BuildContext context) {
     final trayek = _activeTrayek;
+    final colors = Theme.of(context).colorScheme;
 
     return Scaffold(
       body: Stack(
@@ -94,14 +95,17 @@ class _TrayekDetailPageState extends State<TrayekDetailPage> {
               padding: const EdgeInsets.all(16),
               child: Align(
                 alignment: Alignment.topLeft,
-                child: Material(
-                  color: Colors.white,
-                  shape: const CircleBorder(),
-                  elevation: 3,
-                  child: IconButton(
-                    tooltip: 'Kembali',
-                    onPressed: () => Navigator.of(context).maybePop(),
-                    icon: const Icon(Icons.arrow_back),
+                child: PointerInterceptor(
+                  child: Material(
+                    color: colors.mapControl,
+                    shape: const CircleBorder(),
+                    elevation: 3,
+                    child: IconButton(
+                      tooltip: 'Kembali',
+                      color: colors.routeText,
+                      onPressed: () => Navigator.of(context).maybePop(),
+                      icon: const Icon(Icons.arrow_back),
+                    ),
                   ),
                 ),
               ),
@@ -114,13 +118,14 @@ class _TrayekDetailPageState extends State<TrayekDetailPage> {
             snap: true,
             snapSizes: const [0.48, 0.88],
             builder: (context, scrollController) {
-              return Container(
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.vertical(
+              final sheet = Container(
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  color: colors.routePanel,
+                  borderRadius: const BorderRadius.vertical(
                     top: Radius.circular(24),
                   ),
-                  boxShadow: [
+                  boxShadow: const [
                     BoxShadow(
                       color: Color(0x22000000),
                       blurRadius: 12,
@@ -137,7 +142,7 @@ class _TrayekDetailPageState extends State<TrayekDetailPage> {
                         width: 40,
                         height: 4,
                         decoration: BoxDecoration(
-                          color: Colors.grey.shade300,
+                          color: colors.sheetHandle,
                           borderRadius: BorderRadius.circular(8),
                         ),
                       ),
@@ -145,9 +150,8 @@ class _TrayekDetailPageState extends State<TrayekDetailPage> {
                     const SizedBox(height: 20),
                     Text(
                       trayek.namaTrayek,
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
+                      style: Theme.of(context).textTheme.titleLarge
+                          ?.copyWith(fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(height: 24),
                     Row(
@@ -160,14 +164,14 @@ class _TrayekDetailPageState extends State<TrayekDetailPage> {
                                 icon: Icons.trip_origin,
                                 label: 'TITIK AWAL',
                                 value: trayek.namaTrayek.split(' - ').first,
-                                color: const Color(0xFF2563EB),
+                                color: colors.routeAccent,
                               ),
                               const SizedBox(height: 20),
                               _buildEndpoint(
                                 icon: Icons.location_on,
                                 label: 'TITIK AKHIR',
                                 value: trayek.namaTrayek.split(' - ').last,
-                                color: const Color(0xFFDC6474),
+                                color: colors.destinationPin,
                               ),
                             ],
                           ),
@@ -203,21 +207,23 @@ class _TrayekDetailPageState extends State<TrayekDetailPage> {
                       const SizedBox(height: 8),
                       Text(
                         _returnError!,
-                        style: const TextStyle(color: Colors.red),
+                        style: TextStyle(color: colors.error),
                       ),
                     ],
                     const SizedBox(height: 24),
                     const Divider(),
                     const SizedBox(height: 16),
-                    const Row(
+                    Row(
                       children: [
-                        Icon(Icons.route, color: Color(0xFF2563EB)),
-                        SizedBox(width: 8),
-                        Text(
-                          'Jalan yang dilalui',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
+                        Icon(Icons.route, color: colors.routeAccent),
+                        const SizedBox(width: 8),
+                        const Expanded(
+                          child: Text(
+                            'Jalan yang dilalui',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         ),
                       ],
@@ -237,11 +243,13 @@ class _TrayekDetailPageState extends State<TrayekDetailPage> {
                             children: [
                               CircleAvatar(
                                 radius: 14,
-                                backgroundColor: const Color(0xFFEFF6FF),
+                                backgroundColor: colors.routeIconBackground,
                                 child: Text(
                                   '${index + 1}',
-                                  style: const TextStyle(
-                                    color: Color(0xFF2563EB),
+                                  style: TextStyle(
+                                    color: colors.isDark
+                                        ? colors.onPrimaryContainer
+                                        : colors.routeAccent,
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
                                   ),
@@ -266,13 +274,13 @@ class _TrayekDetailPageState extends State<TrayekDetailPage> {
                           height: 70,
                           fit: BoxFit.contain,
                           errorBuilder: (context, error, stackTrace) {
-                            return const SizedBox(
+                            return SizedBox(
                               width: 100,
                               height: 70,
                               child: Icon(
                                 Icons.directions_bus,
                                 size: 44,
-                                color: Color(0xFF2563EB),
+                                color: colors.routeAccent,
                               ),
                             );
                           },
@@ -293,7 +301,7 @@ class _TrayekDetailPageState extends State<TrayekDetailPage> {
                               Text(
                                 trayek.kodeTrayek,
                                 style: TextStyle(
-                                  color: Colors.grey.shade600,
+                                  color: colors.onSurfaceVariant,
                                 ),
                               ),
                             ],
@@ -304,6 +312,7 @@ class _TrayekDetailPageState extends State<TrayekDetailPage> {
                   ],
                 ),
               );
+              return PointerInterceptor(child: sheet);
             },
           ),
         ],
@@ -317,6 +326,7 @@ class _TrayekDetailPageState extends State<TrayekDetailPage> {
     required String value,
     required Color color,
   }) {
+    final colors = Theme.of(context).colorScheme;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -329,16 +339,13 @@ class _TrayekDetailPageState extends State<TrayekDetailPage> {
               Text(
                 label,
                 style: TextStyle(
-                  color: Colors.grey.shade600,
+                  color: colors.onSurfaceVariant,
                   fontSize: 10,
                   fontWeight: FontWeight.w600,
                 ),
               ),
               const SizedBox(height: 4),
-              Text(
-                value,
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
+              Text(value, style: const TextStyle(fontWeight: FontWeight.w600)),
             ],
           ),
         ),

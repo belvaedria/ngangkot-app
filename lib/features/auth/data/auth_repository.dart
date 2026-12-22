@@ -149,11 +149,15 @@ class AuthRepository {
     DioException error, {
     required String fallback,
   }) {
+    if ((error.response?.statusCode ?? 0) >= 500) {
+      return 'Layanan akun sedang tidak tersedia. Coba lagi nanti.';
+    }
+
     final data = error.response?.data;
     if (data is Map) {
       final errors = data['errors'];
       if (errors is Map && errors.isNotEmpty) {
-        final messages = <String>[];
+        final messages = <String>{};
         for (final value in errors.values) {
           if (value is List && value.isNotEmpty) {
             messages.add(value.first.toString());

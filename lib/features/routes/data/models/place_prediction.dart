@@ -11,18 +11,34 @@ class PlacePrediction {
     required this.description,
   });
 
+  PlaceById get selection {
+    final address = description.trim().isNotEmpty
+        ? description.trim()
+        : secondaryText.trim();
+    return PlaceById(
+      placeId: placeId,
+      name: mainText.trim().isEmpty ? address : mainText.trim(),
+      formattedAddress: address.isEmpty ? mainText.trim() : address,
+    );
+  }
+
   factory PlacePrediction.fromJson(Map<String, dynamic> json) {
     final structured = json['structured_formatting'];
-    final main = json['main_text']?.toString() ??
+    final main =
+        json['name']?.toString() ??
+        json['main_text']?.toString() ??
         (structured is Map ? structured['main_text']?.toString() : null) ??
         json['description']?.toString() ??
+        json['address']?.toString() ??
         '';
-    final secondary = json['secondary_text']?.toString() ??
-        (structured is Map
-            ? structured['secondary_text']?.toString()
-            : null) ??
+    final secondary =
+        json['address']?.toString() ??
+        json['secondary_text']?.toString() ??
+        (structured is Map ? structured['secondary_text']?.toString() : null) ??
         '';
-    final desc = json['description']?.toString() ??
+    final desc =
+        json['address']?.toString() ??
+        json['description']?.toString() ??
         (secondary.isEmpty ? main : '$main, $secondary');
 
     return PlacePrediction(
@@ -34,20 +50,40 @@ class PlacePrediction {
   }
 }
 
-class PlaceDetails {
+sealed class PlaceSelection {
+  const PlaceSelection({required this.name, required this.formattedAddress});
+
   final String name;
   final String formattedAddress;
-  final double lat;
-  final double lng;
+  String? get placeId;
+  String get displayLabel => name.isNotEmpty ? name : formattedAddress;
+}
 
-  const PlaceDetails({
-    required this.name,
-    required this.formattedAddress,
-    required this.lat,
-    required this.lng,
+/// A Google autocomplete result can be saved before we need a map position.
+class PlaceById extends PlaceSelection {
+  const PlaceById({
+    required super.name,
+    required super.formattedAddress,
+    required this.placeId,
   });
 
-  String get displayLabel => name.isNotEmpty ? name : formattedAddress;
+  @override
+  final String placeId;
+}
+
+class PlaceDetails extends PlaceSelection {
+  final double lat;
+  final double lng;
+  @override
+  final String? placeId;
+
+  const PlaceDetails({
+    required super.name,
+    required super.formattedAddress,
+    required this.lat,
+    required this.lng,
+    this.placeId,
+  });
 
   factory PlaceDetails.fromJson(Map<String, dynamic> json) {
     final geometry = json['geometry'];
@@ -61,6 +97,7 @@ class PlaceDetails {
     }
 
     return PlaceDetails(
+      placeId: json['place_id'] as String?,
       name: json['name']?.toString() ?? '',
       formattedAddress: json['formatted_address']?.toString() ?? '',
       lat: rawLat.toDouble(),

@@ -2,26 +2,38 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
 
-import '../../../../core/network/api_client.dart';
 import '../../data/models/navigasi_request.dart';
 import '../../data/models/navigasi_response.dart';
 import '../../data/models/place_prediction.dart';
 import '../../data/repositories/places_repository.dart';
+import '../../../auth/presentation/cubit/auth_cubit.dart';
+import '../../../auth/presentation/widgets/login_required_dialog.dart';
+import '../bloc/saved_places_cubit.dart';
 import '../bloc/navigasi_bloc.dart';
 import '../bloc/navigasi_event.dart';
 import '../bloc/navigasi_state.dart';
+import '../maps/route_map_style.dart';
+import '../route_colors.dart';
 import '../widgets/navigasi_results_sheet.dart';
 import '../widgets/navigasi_search_card.dart';
 
 class NavigasiPage extends StatefulWidget {
-  const NavigasiPage({super.key, required this.onBack, this.placesRepository});
+  const NavigasiPage({
+    super.key,
+    required this.onBack,
+    this.placesRepository,
+    this.initialSearch,
+    this.initialDestination,
+  });
+
+  final NavigasiRequest? initialSearch;
+  final PlaceSelection? initialDestination;
 
   final VoidCallback onBack;
   final PlacesRepository? placesRepository;
@@ -47,6 +59,10 @@ class _NavigasiPageState extends State<NavigasiPage> {
 
   String _originName = _defaultOriginLabel;
   String _destinationName = '';
+  String _destinationAddress = '';
+  String? _destinationPlaceId;
+  PlaceById? _unresolvedDestination;
+  bool _saving = false;
 
   bool _isUsingCurrentLocation = true;
   bool _loadingLocation = true;
@@ -54,20 +70,17 @@ class _NavigasiPageState extends State<NavigasiPage> {
 
   NavigasiLocationField? _activeField;
   NavigasiLocationField? _mapPickTarget;
-  bool _isTypingInActiveField = false;
+  NavigasiLocationField? _editingField;
 
   final Map<NavigasiLocationField, int> _locationVersions = {};
   final Set<NavigasiLocationField> _resolvingFields = {};
   int _invalidateLocation(NavigasiLocationField field) {
     _resolvingFields.remove(field);
+    if (field == NavigasiLocationField.destination) {
+      _unresolvedDestination = null;
+    }
     return _locationVersions[field] = (_locationVersions[field] ?? 0) + 1;
   }
-
-  Timer? _searchDebounce;
-  CancelToken? _autocompleteCancelToken;
-  bool _isLoadingPredictions = false;
-  List<PlacePrediction> _predictions = const [];
-  String? _predictionError;
 
   BitmapDescriptor? _transferIcon;
   BitmapDescriptor? _originIcon;
@@ -85,21 +98,43 @@ class _NavigasiPageState extends State<NavigasiPage> {
   final DraggableScrollableController _sheetController =
       DraggableScrollableController();
 
-  bool get _showDropdown => _activeField != null && _mapPickTarget == null && _isTypingInActiveField;
+  bool get _showDropdown =>
+      _activeField != null &&
+      _mapPickTarget == null &&
+      _editingField == _activeField;
 
   @override
   void initState() {
     super.initState();
     _placesRepository =
-        widget.placesRepository ?? PlacesRepository(apiClient: ApiClient());
+        widget.placesRepository ?? context.read<PlacesRepository>();
     _originFocusNode.addListener(_handleFocusChange);
     _destinationFocusNode.addListener(_handleFocusChange);
     context.read<NavigasiBloc>().add(ResetNavigasiRequested());
-    _initializeLocation();
+    final route = widget.initialSearch;
+    final place = widget.initialDestination;
+    if (route != null) {
+      _isUsingCurrentLocation = false;
+      _loadingLocation = false;
+      _origin = LatLng(route.latAsal, route.lngAsal);
+      _originController.text = _originName =
+          route.namaAsal ?? _defaultOriginLabel;
+      _destination = LatLng(route.latTujuan, route.lngTujuan);
+      _destinationController.text = _destinationName =
+          route.namaTujuan ?? 'Tujuan';
+      WidgetsBinding.instance.addPostFrameCallback((_) => _searchIfReady());
+    } else {
+      if (place != null) _setDestination(place);
+      _initializeLocation();
+    }
     _prepareRouteIcons();
   }
 
-  Future<BitmapDescriptor> _circleIcon(Color fill, Color outline, int size) async {
+  Future<BitmapDescriptor> _circleIcon(
+    Color fill,
+    Color outline,
+    int size,
+  ) async {
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
     final center = Offset(size / 2, size / 2);
@@ -110,22 +145,30 @@ class _NavigasiPageState extends State<NavigasiPage> {
     final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
     image.dispose();
     picture.dispose();
-    return BitmapDescriptor.bytes(bytes!.buffer.asUint8List(), width: size / 2, height: size / 2);
+    return BitmapDescriptor.bytes(
+      bytes!.buffer.asUint8List(),
+      width: size / 2,
+      height: size / 2,
+    );
   }
 
   Future<void> _prepareRouteIcons() async {
-    final transfer = await _circleIcon(Colors.white, const Color(0xFF64748B), 24);
+    final transfer = await _circleIcon(
+      Colors.white,
+      const Color(0xFF64748B),
+      24,
+    );
     final origin = await _circleIcon(_blue, Colors.white, 36);
     if (!mounted) return;
-    setState(() { _transferIcon = transfer; _originIcon = origin; });
+    setState(() {
+      _transferIcon = transfer;
+      _originIcon = origin;
+    });
   }
 
   @override
   void dispose() {
-    _searchDebounce?.cancel();
-    _autocompleteCancelToken?.cancel();
     _positionSubscription?.cancel();
-    _mapController?.dispose();
     _originFocusNode.removeListener(_handleFocusChange);
     _destinationFocusNode.removeListener(_handleFocusChange);
     _originFocusNode.dispose();
@@ -144,7 +187,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
         _activeField = NavigasiLocationField.origin;
       } else if (_destinationFocusNode.hasFocus) {
         _activeField = NavigasiLocationField.destination;
-      } else if (!_isTypingInActiveField) {
+      } else if (!_showDropdown) {
         _activeField = null;
       }
     });
@@ -195,7 +238,9 @@ class _NavigasiPageState extends State<NavigasiPage> {
         _loadingLocation = false;
       });
 
-      if (forceMoveCamera && _isUsingCurrentLocation && _mapPickTarget == null) {
+      if (forceMoveCamera &&
+          _isUsingCurrentLocation &&
+          _mapPickTarget == null) {
         await _mapController?.animateCamera(
           CameraUpdate.newLatLngZoom(currentPosition, 15),
         );
@@ -215,7 +260,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
             });
           });
 
-      if (_isUsingCurrentLocation && _destination != null) {
+      if (_isUsingCurrentLocation && _destination != null && !_hasSearched) {
         _searchIfReady();
       }
     } catch (_) {
@@ -231,25 +276,18 @@ class _NavigasiPageState extends State<NavigasiPage> {
   }
 
   void _dismissDropdown({bool unfocus = true}) {
-    _searchDebounce?.cancel();
-    _autocompleteCancelToken?.cancel();
     if (unfocus) {
       FocusManager.instance.primaryFocus?.unfocus();
     }
     if (!mounted) return;
     setState(() {
       _activeField = null;
-      _isTypingInActiveField = false;
-      _isLoadingPredictions = false;
-      _predictions = const [];
-      _predictionError = null;
+      _editingField = null;
     });
   }
 
   void _onFieldChanged(NavigasiLocationField field, String value) {
     _invalidateLocation(field);
-    _searchDebounce?.cancel();
-    _autocompleteCancelToken?.cancel();
 
     setState(() {
       _activeField = field;
@@ -262,42 +300,20 @@ class _NavigasiPageState extends State<NavigasiPage> {
       } else {
         _destinationName = value;
         _destination = null;
+        _destinationPlaceId = null;
+        _destinationAddress = '';
       }
 
       _hasSearched = false;
       _selectedRoute = null;
       _selectedRouteIndex = 0;
 
-      _isTypingInActiveField = value.trim().length >= 3;
-      _isLoadingPredictions = value.trim().length >= 3;
-      _predictions = const [];
-      _predictionError = null;
+      _editingField = value.trim().length >= PlacesRepository.minQueryLength
+          ? field
+          : null;
     });
 
     context.read<NavigasiBloc>().add(ResetNavigasiRequested());
-    final query = value.trim();
-    if (query.length < 3) return;
-    final token = CancelToken();
-    _autocompleteCancelToken = token;
-    _searchDebounce = Timer(const Duration(milliseconds: 500), () async {
-      try {
-        debugPrint('Places autocomplete request');
-        final results = await _placesRepository.autocomplete(query, cancelToken: token);
-        debugPrint('Places autocomplete results: ${results.length}');
-        if (!mounted || token.isCancelled || _activeField != field) return;
-        setState(() {
-          _predictions = results;
-          _isLoadingPredictions = false;
-        });
-      } catch (e) {
-        debugPrint('Places autocomplete failed: ${e is DioException ? '${e.type}: ${e.message} (HTTP ${e.response?.statusCode})' : e.runtimeType}');
-        if (!mounted || token.isCancelled || _activeField != field) return;
-        setState(() {
-          _isLoadingPredictions = false;
-          _predictionError = 'Gagal memuat lokasi. Coba lagi atau pilih di peta.';
-        });
-      }
-    });
   }
 
   Future<void> _onSelectPrediction(PlacePrediction prediction) async {
@@ -320,18 +336,16 @@ class _NavigasiPageState extends State<NavigasiPage> {
     });
 
     try {
-      final details = await _placesRepository.getPlaceDetails(
-        prediction.placeId,
-      );
+      final details = await _placesRepository.resolvePrediction(prediction);
       if (!mounted || _locationVersions[targetField] != version) return;
       _resolvingFields.remove(targetField);
-      final currentText = targetField == NavigasiLocationField.origin ? _originController.text : _destinationController.text;
+      final currentText = targetField == NavigasiLocationField.origin
+          ? _originController.text
+          : _destinationController.text;
       if (currentText != prediction.mainText || _mapPickTarget != null) return;
 
       final point = LatLng(details.lat, details.lng);
-      final resolvedName = details.displayLabel.isNotEmpty
-          ? details.displayLabel
-          : prediction.mainText;
+      final resolvedName = details.displayLabel;
 
       setState(() {
         if (targetField == NavigasiLocationField.origin) {
@@ -341,6 +355,8 @@ class _NavigasiPageState extends State<NavigasiPage> {
         } else {
           _destination = point;
           _destinationName = resolvedName;
+          _destinationAddress = details.formattedAddress;
+          _destinationPlaceId = details.placeId;
           _destinationController.text = resolvedName;
         }
         _hasSearched = false;
@@ -382,8 +398,6 @@ class _NavigasiPageState extends State<NavigasiPage> {
 
   void _clearField(NavigasiLocationField field) {
     _invalidateLocation(field);
-    _searchDebounce?.cancel();
-    _autocompleteCancelToken?.cancel();
 
     setState(() {
       if (field == NavigasiLocationField.origin) {
@@ -393,13 +407,12 @@ class _NavigasiPageState extends State<NavigasiPage> {
         _originController.clear();
       } else {
         _destination = null;
+        _destinationPlaceId = null;
+        _destinationAddress = '';
         _destinationName = '';
         _destinationController.clear();
       }
-      _isTypingInActiveField = false;
-      _isLoadingPredictions = false;
-      _predictions = const [];
-      _predictionError = null;
+      _editingField = null;
       _hasSearched = false;
       _selectedRoute = null;
       _selectedRouteIndex = 0;
@@ -409,17 +422,13 @@ class _NavigasiPageState extends State<NavigasiPage> {
   }
 
   void _toggleMapPickMode(NavigasiLocationField target) {
-    _searchDebounce?.cancel();
-    _autocompleteCancelToken?.cancel();
-
     FocusManager.instance.primaryFocus?.unfocus();
+    // Leave the confirmation button accessible even if GPS just failed.
+    ScaffoldMessenger.of(context).removeCurrentSnackBar();
 
     setState(() {
       _activeField = null;
-      _isTypingInActiveField = false;
-      _isLoadingPredictions = false;
-      _predictions = const [];
-      _predictionError = null;
+      _editingField = null;
 
       _pendingMapPoint = _cameraTarget;
       _mapPickTarget = target;
@@ -438,6 +447,20 @@ class _NavigasiPageState extends State<NavigasiPage> {
     // Abaikan ketukan biasa jika mode pemilihan
     // lokasi belum diaktifkan.
     if (target == null) return;
+    final saved = _unresolvedDestination;
+    if (target == NavigasiLocationField.destination && saved != null) {
+      // Use the confirmed pin for this trip without changing the saved address.
+      _selectDestination(
+        PlaceDetails(
+          name: saved.name,
+          formattedAddress: saved.formattedAddress,
+          placeId: saved.placeId,
+          lat: position.latitude,
+          lng: position.longitude,
+        ),
+      );
+      return;
+    }
     final version = _invalidateLocation(target);
     _resolvingFields.add(target);
 
@@ -453,6 +476,8 @@ class _NavigasiPageState extends State<NavigasiPage> {
         _originController.text = _originName;
       } else {
         _destination = position;
+        _destinationPlaceId = null;
+        _destinationAddress = '';
 
         _destinationName = 'Mengidentifikasi lokasi...';
 
@@ -468,7 +493,11 @@ class _NavigasiPageState extends State<NavigasiPage> {
 
     context.read<NavigasiBloc>().add(ResetNavigasiRequested());
 
-    final name = await _placesRepository.reverseGeocode(position.latitude, position.longitude);
+    final details = await _placesRepository.reverseGeocode(
+      position.latitude,
+      position.longitude,
+    );
+    final name = details?.displayLabel;
     if (!mounted || _locationVersions[target] != version) return;
     _resolvingFields.remove(target);
     final label = name != null && name.trim().isNotEmpty
@@ -480,36 +509,81 @@ class _NavigasiPageState extends State<NavigasiPage> {
         _originController.text = label;
       } else {
         _destinationName = label;
+        _destinationAddress = details?.formattedAddress ?? '';
         _destinationController.text = label;
       }
     });
     _searchIfReady();
   }
 
-  void _selectPopularDestination(PopularDestination dest) {
-    _invalidateLocation(NavigasiLocationField.destination);
+  // Both the drawer and the navigation panel can supply an address without a pin.
+  void _setDestination(PlaceSelection place) {
+    const field = NavigasiLocationField.destination;
+    final version = _invalidateLocation(field);
+    _destinationController.text = _destinationName = place.displayLabel;
+    _destinationAddress = place.formattedAddress;
+    _destinationPlaceId = place.placeId;
+    _destination = null;
+    _hasSearched = false;
+    _selectedRoute = null;
+    _selectedRouteIndex = 0;
+
+    if (place is PlaceDetails) {
+      _destination = LatLng(place.lat, place.lng);
+    } else if (place is PlaceById) {
+      _unresolvedDestination = place;
+      _resolvingFields.add(field);
+      unawaited(_resolveSavedDestination(place, version));
+    }
+  }
+
+  Future<void> _resolveSavedDestination(PlaceById place, int version) async {
+    const field = NavigasiLocationField.destination;
+    final PlaceDetails details;
+    try {
+      details = await _placesRepository.resolveSavedPlace(place);
+    } catch (_) {
+      if (!mounted || _locationVersions[field] != version) return;
+      setState(() => _resolvingFields.remove(field));
+      return;
+    }
+    if (!mounted || _locationVersions[field] != version) return;
+    setState(() {
+      _resolvingFields.remove(field);
+      _unresolvedDestination = null;
+      _destination = LatLng(details.lat, details.lng);
+    });
+    _searchIfReady();
+  }
+
+  void _selectDestination(PlaceSelection place) {
     _dismissDropdown();
     setState(() {
       _mapPickTarget = null;
-      _destination = dest.location;
-      _destinationName = dest.name;
-      _destinationController.text = dest.name;
-      _hasSearched = false;
-      _selectedRoute = null;
+      _setDestination(place);
     });
-
-    if (_origin == null) {
+    context.read<NavigasiBloc>().add(ResetNavigasiRequested());
+    if (_origin == null &&
+        !_loadingLocation &&
+        !_resolvingFields.contains(NavigasiLocationField.origin)) {
       _showMessage(
         'Pilih lokasi awal terlebih dahulu atau aktifkan GPS untuk "Lokasi Anda".',
       );
-      return;
     }
-
     _searchIfReady();
   }
 
   void _searchIfReady() {
-    if (!mounted || _mapPickTarget != null || _resolvingFields.isNotEmpty || _origin == null || _destination == null) return;
+    if (!mounted ||
+        _mapPickTarget != null ||
+        _resolvingFields.isNotEmpty ||
+        _origin == null ||
+        _destination == null) {
+      return;
+    }
+    if (_hasSearched && context.read<NavigasiBloc>().state is! NavigasiError) {
+      return;
+    }
 
     final distanceMeters = Geolocator.distanceBetween(
       _origin!.latitude,
@@ -529,7 +603,6 @@ class _NavigasiPageState extends State<NavigasiPage> {
       _selectedRouteIndex = 0;
     });
 
-    debugPrint('Navigasi request: ${_origin!.latitude}, ${_origin!.longitude} -> ${_destination!.latitude}, ${_destination!.longitude}');
     context.read<NavigasiBloc>().add(
       CariRuteRequested(
         NavigasiRequest(
@@ -545,6 +618,71 @@ class _NavigasiPageState extends State<NavigasiPage> {
               : _destinationName.trim(),
         ),
       ),
+    );
+  }
+
+  Future<void> _saveDestination(PlaceDetails place) async {
+    if (_saving) return;
+    if (!await requireLogin(context) || !mounted) return;
+    setState(() => _saving = true);
+    try {
+      final cubit = context.read<SavedPlacesCubit>();
+      var address = place.formattedAddress;
+      if (address.isEmpty) {
+        final details = await _placesRepository.reverseGeocode(
+          place.lat,
+          place.lng,
+        );
+        if (!mounted) return;
+        address = details?.formattedAddress ?? '';
+      }
+      await cubit.save(
+        PlaceDetails(
+          placeId: place.placeId,
+          name: place.name,
+          formattedAddress: address.isEmpty
+              ? '${place.lat.toStringAsFixed(6)}, ${place.lng.toStringAsFixed(6)}'
+              : address,
+          lat: place.lat,
+          lng: place.lng,
+        ),
+      );
+      _showMessage('Lokasi tersimpan.');
+    } catch (_) {
+      _showMessage('Lokasi gagal disimpan. Coba lagi.');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Widget _bookmark(BuildContext context) {
+    final point = _destination;
+    if (point == null) return const SizedBox.shrink();
+    final place = PlaceDetails(
+      placeId: _destinationPlaceId,
+      name: _destinationName,
+      formattedAddress: _destinationAddress,
+      lat: point.latitude,
+      lng: point.longitude,
+    );
+    final saved =
+        context.watch<SavedPlacesCubit?>()?.state.places.any(
+          (item) => item.matches(place),
+        ) ??
+        false;
+    return IconButton(
+      tooltip: saved ? 'Lokasi tersimpan' : 'simpan lokasi',
+      onPressed: saved || _saving ? null : () => _saveDestination(place),
+      disabledColor: Theme.of(context).colorScheme.primary,
+      color: Theme.of(context).colorScheme.primary,
+      icon: _saving
+          ? const SizedBox.square(
+              dimension: 20,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : Icon(
+              saved ? Icons.bookmark_rounded : Icons.bookmark_outline_rounded,
+            ),
     );
   }
 
@@ -614,7 +752,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
     }
   }
 
-  Set<Polyline> _buildPolylines(List<NavigasiRoute> allRoutes) {
+  Set<Polyline> _buildPolylines(ColorScheme colors) {
     final result = <Polyline>{};
 
     // Render only the selected route to avoid misleading overlapping lines.
@@ -629,26 +767,32 @@ class _NavigasiPageState extends State<NavigasiPage> {
       if (segment.isWalking) {
         final dashes = _walkingDashes(points);
         for (var j = 0; j < dashes.length; j++) {
-          result.add(Polyline(
-            polylineId: PolylineId('walk_${i}_$j'),
-            points: dashes[j],
-            color: const Color(0xFF80868B),
-            width: 5,
-            zIndex: 20,
-            startCap: Cap.roundCap,
-            endCap: Cap.roundCap,
-          ));
+          result.add(
+            Polyline(
+              polylineId: PolylineId('walk_${i}_$j'),
+              points: dashes[j],
+              color: colors.isDark
+                  ? colors.onSurfaceVariant
+                  : const Color(0xFF80868B),
+              width: 5,
+              zIndex: 20,
+              startCap: Cap.roundCap,
+              endCap: Cap.roundCap,
+            ),
+          );
         }
       } else {
-        result.add(Polyline(
-          polylineId: PolylineId('selected_$i'),
-          points: points,
-          color: _parseColor(segment.trayekColor),
-          width: 7,
-          zIndex: 10,
-          startCap: Cap.roundCap,
-          endCap: Cap.roundCap,
-        ));
+        result.add(
+          Polyline(
+            polylineId: PolylineId('selected_$i'),
+            points: points,
+            color: colors.routeLine(trayekColor(segment.trayekColor)),
+            width: 7,
+            zIndex: 10,
+            startCap: Cap.roundCap,
+            endCap: Cap.roundCap,
+          ),
+        );
       }
     }
 
@@ -667,7 +811,10 @@ class _NavigasiPageState extends State<NavigasiPage> {
       final a = points[i - 1];
       final b = points[i];
       final length = Geolocator.distanceBetween(
-        a.latitude, a.longitude, b.latitude, b.longitude,
+        a.latitude,
+        a.longitude,
+        b.latitude,
+        b.longitude,
       );
       if (!length.isFinite || length < 0.001) continue;
       var offset = 0.0;
@@ -710,18 +857,6 @@ class _NavigasiPageState extends State<NavigasiPage> {
     return points;
   }
 
-  Color _parseColor(String? value) {
-    if (value == null || value.isEmpty) return _blue;
-
-    try {
-      var hex = value.replaceFirst('#', '');
-      if (hex.length == 6) hex = 'FF$hex';
-      return Color(int.parse(hex, radix: 16));
-    } catch (_) {
-      return _blue;
-    }
-  }
-
   Set<Marker> _buildMarkers() {
     final markers = <Marker>{};
 
@@ -736,7 +871,9 @@ class _NavigasiPageState extends State<NavigasiPage> {
             snippet: 'Lokasi awal',
           ),
           anchor: const Offset(0.5, 0.5),
-          icon: _originIcon ?? BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueBlue),
+          icon:
+              _originIcon ??
+              BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueBlue),
         ),
       );
     }
@@ -762,13 +899,15 @@ class _NavigasiPageState extends State<NavigasiPage> {
         final previous = selected.segments[i - 1];
         final next = selected.segments[i];
         if (!previous.isAngkot && !next.isAngkot) continue;
-        markers.add(Marker(
-          markerId: MarkerId('transfer_$i'),
-          position: LatLng(next.from.lat, next.from.lng),
-          anchor: const Offset(0.5, 0.5),
-          icon: _transferIcon!,
-          infoWindow: InfoWindow(title: next.from.name),
-        ));
+        markers.add(
+          Marker(
+            markerId: MarkerId('transfer_$i'),
+            position: LatLng(next.from.lat, next.from.lng),
+            anchor: const Offset(0.5, 0.5),
+            icon: _transferIcon!,
+            infoWindow: InfoWindow(title: next.from.name),
+          ),
+        );
       }
     }
 
@@ -776,7 +915,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
   }
 
   void _showMessage(String message) {
-    if (!mounted) return;
+    if (!mounted || _mapPickTarget != null) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
@@ -786,7 +925,11 @@ class _NavigasiPageState extends State<NavigasiPage> {
   Widget build(BuildContext context) {
     return BlocConsumer<NavigasiBloc, NavigasiState>(
       listener: (context, state) {
-        if (_hasSearched && _origin != null && _destination != null && state is NavigasiSuccess && state.response.routes.isNotEmpty) {
+        if (_hasSearched &&
+            _origin != null &&
+            _destination != null &&
+            state is NavigasiSuccess &&
+            state.response.routes.isNotEmpty) {
           final firstRoute = state.response.routes.first;
           setState(() {
             _selectedRoute = firstRoute;
@@ -796,10 +939,10 @@ class _NavigasiPageState extends State<NavigasiPage> {
         }
       },
       builder: (context, state) {
-        final routes = _hasSearched && _origin != null && _destination != null && state is NavigasiSuccess
-            ? state.response.routes
-            : const <NavigasiRoute>[];
+        final colors = Theme.of(context).colorScheme;
         final hasBothEndpoints = _origin != null && _destination != null;
+        final showSavedPlaces =
+            context.watch<AuthCubit?>()?.state.isAuthenticated == true;
         final hideBottomSheet = _activeField != null || _mapPickTarget != null;
 
         return Scaffold(
@@ -807,6 +950,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
           body: Stack(
             children: [
               GoogleMap(
+                style: routeMapStyle(context),
                 initialCameraPosition: const CameraPosition(
                   target: _bandung,
                   zoom: 13,
@@ -824,7 +968,9 @@ class _NavigasiPageState extends State<NavigasiPage> {
                 onTap: _onMapTap,
                 onCameraMove: (position) {
                   _cameraTarget = position.target;
-                  if (_mapPickTarget != null) _pendingMapPoint = position.target;
+                  if (_mapPickTarget != null) {
+                    _pendingMapPoint = position.target;
+                  }
                 },
 
                 myLocationEnabled: false,
@@ -833,85 +979,115 @@ class _NavigasiPageState extends State<NavigasiPage> {
                 compassEnabled: false,
                 mapToolbarEnabled: false,
                 markers: _buildMarkers(),
-                polylines: _buildPolylines(routes),
+                polylines: _buildPolylines(colors),
               ),
 
               SafeArea(
                 child: Align(
                   alignment: Alignment.topCenter,
-                  child: PointerInterceptor(child: NavigasiSearchCard(
-                    onBack: widget.onBack,
-                    originController: _originController,
-                    destinationController: _destinationController,
-                    originFocusNode: _originFocusNode,
-                    destinationFocusNode: _destinationFocusNode,
-                    activeField: _activeField,
-                    mapPickTarget: _mapPickTarget,
-                    showDropdown: _showDropdown,
-                    isLoadingPredictions: _isLoadingPredictions,
-                    predictions: _predictions,
-                    predictionError: _predictionError,
-                    isUsingCurrentLocation: _isUsingCurrentLocation,
-                    hasOriginText: _originController.text.isNotEmpty,
-                    loadingLocation: _loadingLocation && _isUsingCurrentLocation,
-                    hasDestinationText: _destinationController.text.isNotEmpty,
-                    onOriginChanged: (val) =>
-                        _onFieldChanged(NavigasiLocationField.origin, val),
-                    onDestinationChanged: (val) =>
-                        _onFieldChanged(NavigasiLocationField.destination, val),
-                    onClearOrigin: () =>
-                        _clearField(NavigasiLocationField.origin),
-                    onClearDestination: () =>
-                        _clearField(NavigasiLocationField.destination),
-                    onToggleMapPickOrigin: () =>
-                        _toggleMapPickMode(NavigasiLocationField.origin),
-                    onToggleMapPickDestination: () =>
-                        _toggleMapPickMode(NavigasiLocationField.destination),
-                    onCancelMapPick: () =>
-                        setState(() => _mapPickTarget = null),
-                    onSelectPrediction: _onSelectPrediction,
-                    onUseCurrentLocation: _useCurrentLocationAsOrigin,
-                  )),
+                  child: PointerInterceptor(
+                    child: NavigasiSearchCard(
+                      onBack: widget.onBack,
+                      originController: _originController,
+                      destinationController: _destinationController,
+                      originFocusNode: _originFocusNode,
+                      destinationFocusNode: _destinationFocusNode,
+                      activeField: _activeField,
+                      mapPickTarget: _mapPickTarget,
+                      showDropdown: _showDropdown,
+                      places: _placesRepository,
+                      isUsingCurrentLocation: _isUsingCurrentLocation,
+                      hasOriginText: _originController.text.isNotEmpty,
+                      loadingLocation:
+                          _loadingLocation && _isUsingCurrentLocation,
+                      hasDestinationText:
+                          _destinationController.text.isNotEmpty,
+                      onOriginChanged: (val) =>
+                          _onFieldChanged(NavigasiLocationField.origin, val),
+                      onDestinationChanged: (val) => _onFieldChanged(
+                        NavigasiLocationField.destination,
+                        val,
+                      ),
+                      onClearOrigin: () =>
+                          _clearField(NavigasiLocationField.origin),
+                      onClearDestination: () =>
+                          _clearField(NavigasiLocationField.destination),
+                      onToggleMapPickOrigin: () =>
+                          _toggleMapPickMode(NavigasiLocationField.origin),
+                      onToggleMapPickDestination: () =>
+                          _toggleMapPickMode(NavigasiLocationField.destination),
+                      onCancelMapPick: () {
+                        setState(() => _mapPickTarget = null);
+                        _searchIfReady();
+                      },
+                      onSelectPrediction: _onSelectPrediction,
+                      onUseCurrentLocation: _useCurrentLocationAsOrigin,
+                    ),
+                  ),
                 ),
               ),
 
               if (_mapPickTarget != null) ...[
-                const Center(child: IgnorePointer(child: Icon(Icons.add_location_alt, size: 40, color: _blue))),
-                Positioned(left: 24, right: 24, bottom: 24,
-                  child: PointerInterceptor(child: FilledButton(
-                    onPressed: () => _confirmMapPoint(_pendingMapPoint ?? _cameraTarget),
-                    child: const Text('Konfirmasi titik lokasi'),
-                  )),
+                Center(
+                  child: IgnorePointer(
+                    child: Icon(
+                      Icons.add_location_alt,
+                      size: 40,
+                      color: colors.routeAccent,
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 24,
+                  right: 24,
+                  bottom: 24,
+                  child: PointerInterceptor(
+                    child: FilledButton(
+                      onPressed: () =>
+                          _confirmMapPoint(_pendingMapPoint ?? _cameraTarget),
+                      child: const Text('Konfirmasi titik lokasi'),
+                    ),
+                  ),
                 ),
               ],
               if (!hideBottomSheet)
-                Positioned(
-                  right: 16,
-                  bottom: hasBothEndpoints ? 320 : 250,
-                  child: PointerInterceptor(child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (_selectedRoute != null) ...[
+                CustomSingleChildLayout(
+                  delegate: _MapControlsLayout(
+                    controller: _sheetController,
+                    searchBottom: MediaQuery.paddingOf(context).top + 120,
+                    initialSize: NavigasiResultsSheet.initialSize(
+                      hasBothEndpoints: hasBothEndpoints,
+                      showSavedPlaces: showSavedPlaces,
+                    ),
+                  ),
+                  child: PointerInterceptor(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (_selectedRoute != null) ...[
+                          FloatingActionButton.small(
+                            heroTag: 'fit_route',
+                            tooltip: 'Tampilkan seluruh rute',
+                            backgroundColor: colors.mapControl,
+                            foregroundColor: colors.routeAccent,
+                            onPressed: () => _fitRouteBounds(_selectedRoute!),
+                            child: const Icon(
+                              Icons.center_focus_strong_rounded,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                        ],
                         FloatingActionButton.small(
-                          heroTag: 'fit_route',
-                          tooltip: 'Tampilkan seluruh rute',
-                          backgroundColor: Colors.white,
-                          foregroundColor: _blue,
-                          onPressed: () => _fitRouteBounds(_selectedRoute!),
-                          child: const Icon(Icons.center_focus_strong_rounded),
+                          heroTag: 'my_location',
+                          tooltip: 'Gunakan Lokasi Anda',
+                          backgroundColor: colors.mapControl,
+                          foregroundColor: colors.routeAccent,
+                          onPressed: _useCurrentLocationAsOrigin,
+                          child: const Icon(Icons.my_location_rounded),
                         ),
-                        const SizedBox(height: 10),
                       ],
-                      FloatingActionButton.small(
-                        heroTag: 'my_location',
-                        tooltip: 'Gunakan Lokasi Anda',
-                        backgroundColor: Colors.white,
-                        foregroundColor: _blue,
-                        onPressed: _useCurrentLocationAsOrigin,
-                        child: const Icon(Icons.my_location_rounded),
-                      ),
-                    ],
-                  )),
+                    ),
+                  ),
                 ),
 
               if (!hideBottomSheet)
@@ -919,11 +1095,16 @@ class _NavigasiPageState extends State<NavigasiPage> {
                   controller: _sheetController,
                   state: state,
                   hasBothEndpoints: hasBothEndpoints,
-                  loadingLocation: _loadingLocation,
+                  unresolvedDestination: _unresolvedDestination,
+                  resolvingDestination: _resolvingFields.contains(
+                    NavigasiLocationField.destination,
+                  ),
                   destinationName: _destinationName,
                   selectedRouteIndex: _selectedRouteIndex,
                   onSelectRoute: _selectRoute,
-                  onSelectPopularDestination: _selectPopularDestination,
+                  onSelectDestination: _selectDestination,
+                  showSavedPlaces: showSavedPlaces,
+                  bookmark: _bookmark(context),
                   onPickDestinationOnMap: () =>
                       _toggleMapPickMode(NavigasiLocationField.destination),
                   onRetrySearch: _searchIfReady,
@@ -934,4 +1115,34 @@ class _NavigasiPageState extends State<NavigasiPage> {
       },
     );
   }
+}
+
+/// Follow the sheet during layout, including when it resizes during a search.
+class _MapControlsLayout extends SingleChildLayoutDelegate {
+  _MapControlsLayout({
+    required this.controller,
+    required this.searchBottom,
+    required this.initialSize,
+  }) : super(relayout: controller);
+
+  final DraggableScrollableController controller;
+  final double searchBottom;
+  final double initialSize;
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) {
+    final extent = controller.isAttached ? controller.size : initialSize;
+    final top = size.height * (1 - extent) - childSize.height - 12;
+    // Let the expanded sheet cover the controls instead of covering the search.
+    return Offset(
+      size.width - childSize.width - 16,
+      top >= searchBottom ? top : size.height - childSize.height,
+    );
+  }
+
+  @override
+  bool shouldRelayout(_MapControlsLayout oldDelegate) =>
+      controller != oldDelegate.controller ||
+      initialSize != oldDelegate.initialSize ||
+      searchBottom != oldDelegate.searchBottom;
 }

@@ -252,7 +252,6 @@ class _RouteMapViewState extends State<RouteMapView> {
   void dispose() {
     _trackingTimer?.cancel();
     _api.dio.close(force: true);
-    _mapController?.dispose();
     super.dispose();
   }
 }
@@ -473,7 +472,6 @@ class _NearbyAngkotMapState extends State<NearbyAngkotMap> {
     _timer?.cancel();
     _positionSub?.cancel();
     _api.dio.close(force: true);
-    _controller?.dispose();
     super.dispose();
   }
 }

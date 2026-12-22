@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/external_link.dart';
 import '../bloc/trayek_bloc.dart';
 import '../bloc/trayek_event.dart';
 import '../bloc/trayek_state.dart';
@@ -47,9 +48,12 @@ class TrayekListView extends StatelessWidget {
 
           return ListView.separated(
             padding: const EdgeInsets.all(16),
-            itemCount: state.trayeks.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 8),
+            itemCount: state.trayeks.length + 1,
+            separatorBuilder: (_, _) => const SizedBox(height: 8),
             itemBuilder: (context, index) {
+              if (index == state.trayeks.length) {
+                return const _TrayekSource();
+              }
               final trayek = state.trayeks[index];
 
               return Card(
@@ -88,6 +92,44 @@ class TrayekListView extends StatelessWidget {
 
         return const SizedBox.shrink();
       },
+    );
+  }
+}
+
+class _TrayekSource extends StatelessWidget {
+  const _TrayekSource();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = theme.colorScheme.onSurfaceVariant;
+    return Center(
+      child: TextButton(
+        style: TextButton.styleFrom(
+          foregroundColor: color,
+          textStyle: theme.textTheme.bodySmall,
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+        ),
+        onPressed: () => ExternalLink.transportForBandung.open(context),
+        child: const Column(
+          children: [
+            Text('Sumber informasi trayek'),
+            SizedBox(height: 3),
+            Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 3,
+              children: [
+                Text(
+                  'Transport for Bandung (FDTB)',
+                  style: TextStyle(decoration: TextDecoration.underline),
+                ),
+                Icon(Icons.north_east_rounded, size: 14),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

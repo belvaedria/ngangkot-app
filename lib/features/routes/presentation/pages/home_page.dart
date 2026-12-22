@@ -1,13 +1,14 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
-import '../maps/route_map_view.dart';
 
+import '../../../../core/external_link.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../data/models/trayek_model.dart';
 import '../bloc/last_viewed_trayek_bloc.dart';
 import '../bloc/last_viewed_trayek_state.dart';
+import '../maps/route_map_view.dart';
+import '../widgets/angkot_map_download_button.dart';
 import 'trayek_detail_page.dart';
 
 class HomePage extends StatelessWidget {
@@ -33,6 +34,12 @@ class HomePage extends StatelessWidget {
   static const Color _blue = Color(0xFF1769E0);
   static const Color _line = Color(0xFFDCE7F4);
 
+  static Color _titleColor(ColorScheme colors) =>
+      colors.brightness == Brightness.dark ? colors.onSurface : _ink;
+
+  static Color _subtitleColor(ColorScheme colors) =>
+      colors.brightness == Brightness.dark ? colors.onSurfaceVariant : _muted;
+
   @override
   Widget build(BuildContext context) {
     return ColoredBox(
@@ -57,7 +64,36 @@ class HomePage extends StatelessWidget {
               onOpenEducation: onOpenEducation,
             ),
             const SizedBox(height: 22),
-            _EducationCard(onTap: onOpenEducation),
+            const _TransportCard(
+              icon: Icons.map_rounded,
+              title: 'Rute Trayek Offline',
+              subtitle: 'Lihat dan unduh rute offline angkot',
+              link: ExternalLink.angkotMap,
+              trailing: AngkotMapDownloadButton(),
+            ),
+            const SizedBox(height: 24),
+            const _SectionHeading('Jelajahi transportasi umum'),
+            const SizedBox(height: 4),
+            Text(
+              'Lihat moda transportasi umum Kota Bandung lainnya',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 12),
+            const _TransportCard(
+              icon: Icons.directions_bus_rounded,
+              title: 'BEMO (Bandung Easy Mobility)',
+              subtitle: 'Trans Metro Bandung, Bus Sekolah, dan BOSEH',
+              link: ExternalLink.bemo,
+            ),
+            const SizedBox(height: 12),
+            const _TransportCard(
+              icon: Icons.directions_bus_filled_outlined,
+              title: 'Metro Jabar Trans',
+              subtitle: 'Bus dan Feeder dari Metro Jabar Trans',
+              link: ExternalLink.metroJabarTrans,
+            ),
           ],
         ),
       ),
@@ -77,7 +113,7 @@ class _WelcomeSection extends StatelessWidget {
     );
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
-    final ink = dark ? theme.colorScheme.onSurface : HomePage._ink;
+    final ink = HomePage._titleColor(theme.colorScheme);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -245,6 +281,7 @@ class _LastViewedTrayekCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return BlocBuilder<LastViewedTrayekBloc, LastViewedTrayekState>(
       builder: (context, state) {
         final trayek =
@@ -286,23 +323,23 @@ class _LastViewedTrayekCard extends StatelessWidget {
                   const SizedBox(width: 10),
                   Expanded(
                     child: trayek == null
-                        ? const Column(
+                        ? Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
                                 'Trayek terakhir dilihat',
                                 style: TextStyle(
-                                  color: HomePage._ink,
+                                  color: HomePage._titleColor(colors),
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
-                              SizedBox(height: 3),
+                              const SizedBox(height: 3),
                               Text(
                                 'Belum ada trayek yang dilihat',
                                 style: TextStyle(
-                                  color: HomePage._muted,
+                                  color: HomePage._subtitleColor(colors),
                                   fontSize: 10,
                                 ),
                               ),
@@ -357,15 +394,16 @@ class _LastViewedTrayekInfo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final badgeColor = _parseTrayekColor(trayek.warnaAngkot);
+    final colors = Theme.of(context).colorScheme;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        const Text(
+        Text(
           'Trayek terakhir dilihat',
           style: TextStyle(
-            color: HomePage._muted,
+            color: HomePage._subtitleColor(colors),
             fontSize: 10,
             fontWeight: FontWeight.w600,
           ),
@@ -397,8 +435,8 @@ class _LastViewedTrayekInfo extends StatelessWidget {
                 trayek.namaTrayek,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: HomePage._ink,
+                style: TextStyle(
+                  color: HomePage._titleColor(colors),
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
                 ),
@@ -427,36 +465,10 @@ class _QuickAccessSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                'Akses layanan',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: HomePage._ink,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.4,
-                    ),
-              ),
-            ),
-            TextButton(
-              onPressed: onOpenRoutes,
-              style: TextButton.styleFrom(
-                foregroundColor: HomePage._blue,
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-              ),
-              child: const Text(
-                'Lihat semua',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
+        const _SectionHeading('Akses layanan'),
+        const SizedBox(height: 12),
         Row(
           children: [
             Expanded(
@@ -564,76 +576,117 @@ class _QuickAction extends StatelessWidget {
   }
 }
 
-class _EducationCard extends StatelessWidget {
-  const _EducationCard({required this.onTap});
+class _SectionHeading extends StatelessWidget {
+  const _SectionHeading(this.title);
 
-  final VoidCallback onTap;
+  final String title;
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Semantics(
+      header: true,
+      child: Text(
+        title,
+        style: theme.textTheme.titleMedium?.copyWith(
+          color: HomePage._titleColor(theme.colorScheme),
+          fontWeight: FontWeight.w800,
+          letterSpacing: -0.4,
+        ),
+      ),
+    );
+  }
+}
+
+class _TransportCard extends StatelessWidget {
+  const _TransportCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.link,
+    this.trailing,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final ExternalLink link;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
+    final accent = dark ? colors.primary : HomePage._blue;
     return Material(
-      color: const Color(0xFFEAF3FF),
+      color: dark ? colors.surfaceContainerHigh : const Color(0xFFEAF3FF),
       borderRadius: BorderRadius.circular(22),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(22),
+        onTap: () => link.open(context),
         child: Padding(
-          padding: const EdgeInsets.all(15),
+          padding: const EdgeInsets.fromLTRB(15, 15, 6, 15),
           child: Row(
             children: [
               Container(
                 width: 52,
                 height: 58,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFB9D7FF),
+                  color: dark
+                      ? colors.primaryContainer
+                      : const Color(0xFFB9D7FF),
                   borderRadius: BorderRadius.circular(17),
                 ),
-                child: const Icon(
-                  Icons.menu_book_rounded,
-                  color: Color(0xFF174F97),
+                child: Icon(
+                  icon,
+                  color: dark
+                      ? colors.onPrimaryContainer
+                      : const Color(0xFF174F97),
                   size: 27,
                 ),
               ),
               const SizedBox(width: 13),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'KENALI NGANGKOT',
+                      title,
                       style: TextStyle(
-                        color: HomePage._blue,
-                        fontSize: 9,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.7,
-                      ),
-                    ),
-                    SizedBox(height: 4),
-                    Text(
-                      'Tips nyaman naik angkot',
-                      style: TextStyle(
-                        color: HomePage._ink,
-                        fontSize: 12,
+                        color: HomePage._titleColor(colors),
+                        fontSize: 13,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
-                    SizedBox(height: 4),
+                    const SizedBox(height: 4),
                     Text(
-                      'Kenali panduan dan informasi perjalananmu.',
+                      subtitle,
                       style: TextStyle(
-                        color: HomePage._muted,
-                        fontSize: 10,
+                        color: dark
+                            ? colors.onSurfaceVariant
+                            : const Color(0xFF536A81),
+                        fontSize: 11,
                         height: 1.4,
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 5),
-              const Icon(
-                Icons.chevron_right_rounded,
-                color: HomePage._blue,
-                size: 22,
+              IconButtonTheme(
+                data: IconButtonThemeData(
+                  style: IconButton.styleFrom(foregroundColor: accent),
+                ),
+                child:
+                    trailing ??
+                    SizedBox(
+                      width: 48,
+                      child: Icon(
+                        Icons.north_east_rounded,
+                        color: accent,
+                        size: 20,
+                      ),
+                    ),
               ),
             ],
           ),

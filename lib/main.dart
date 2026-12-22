@@ -16,6 +16,7 @@ import 'features/education/data/education_repository.dart';
 import 'features/education/presentation/cubit/education_cubit.dart';
 import 'features/laporan/data/laporan_repository.dart';
 import 'features/laporan/presentation/cubit/laporan_cubit.dart';
+import 'features/profile/presentation/pages/ngangkot_about_page.dart';
 import 'features/profile/presentation/pages/profile_info_page.dart';
 import 'features/routes/data/repositories/navigasi_repository.dart';
 import 'features/routes/data/repositories/places_repository.dart';
@@ -262,12 +263,10 @@ class _ProfilePage extends StatelessWidget {
                   ),
                   title: const Text('Tentang aplikasi'),
                   trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => showAboutDialog(
-                    context: context,
-                    applicationName: 'Ngangkot',
-                    children: const [
-                      Text('Aplikasi informasi dan navigasi angkot Bandung.'),
-                    ],
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const NgangkotAboutPage(),
+                    ),
                   ),
                 ),
               ],

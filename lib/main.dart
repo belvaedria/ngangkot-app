@@ -16,6 +16,7 @@ import 'features/education/data/education_repository.dart';
 import 'features/education/presentation/cubit/education_cubit.dart';
 import 'features/laporan/data/laporan_repository.dart';
 import 'features/laporan/presentation/cubit/laporan_cubit.dart';
+import 'features/profile/presentation/pages/profile_info_page.dart';
 import 'features/routes/data/repositories/navigasi_repository.dart';
 import 'features/routes/data/repositories/places_repository.dart';
 import 'features/routes/presentation/bloc/last_viewed_trayek_bloc.dart';
@@ -138,7 +139,20 @@ class _ProfilePage extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final user = context.watch<AuthCubit>().state.user;
+    final auth = context.watch<AuthCubit>().state;
+    final user = auth.isAuthenticated ? auth.user : null;
+
+    Widget infoTile(IconData icon, ProfileInfoPage page) {
+      return ListTile(
+        leading: Icon(icon, color: colors.primary),
+        title: Text(page.title),
+        trailing: const Icon(Icons.chevron_right_rounded),
+        onTap: () =>
+            Navigator.of(context)
+                .push(MaterialPageRoute<void>(builder: (_) => page)),
+      );
+    }
+
     return SafeArea(
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 76, 20, 24),
@@ -167,7 +181,7 @@ class _ProfilePage extends StatelessWidget {
                 ),
                 const SizedBox(height: 18),
                 Text(
-                  'Halo, ${user?.name ?? 'Wargi Bandung'}!',
+                  'Halo, ${auth.greetingName}!',
                   textAlign: TextAlign.center,
                   style: theme.textTheme.titleLarge?.copyWith(
                     color: Colors.white,
@@ -229,6 +243,16 @@ class _ProfilePage extends StatelessWidget {
                       ),
                     );
                   },
+                ),
+                const Divider(height: 1, indent: 16, endIndent: 16),
+                infoTile(
+                  Icons.privacy_tip_outlined,
+                  const ProfileInfoPage.privacy(),
+                ),
+                const Divider(height: 1, indent: 16, endIndent: 16),
+                infoTile(
+                  Icons.flag_outlined,
+                  const ProfileInfoPage.visionMission(),
                 ),
                 const Divider(height: 1, indent: 16, endIndent: 16),
                 ListTile(

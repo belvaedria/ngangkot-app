@@ -21,6 +21,12 @@ class AuthState {
 
   bool get isAuthenticated => user != null && (token ?? '').isNotEmpty;
 
+  String get greetingName {
+    final name = user?.name.trim() ?? '';
+    if (!isAuthenticated || name.isEmpty) return 'Wargi';
+    return name.split(RegExp(r'\s+')).first;
+  }
+
   String? errorFor(AuthForm form) =>
       failure?.form == form ? failure?.message : null;
 

@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
 import '../maps/route_map_view.dart';
 
+import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../data/models/trayek_model.dart';
 import '../bloc/last_viewed_trayek_bloc.dart';
 import '../bloc/last_viewed_trayek_state.dart';
@@ -71,49 +72,54 @@ class _WelcomeSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final name = context.select<AuthCubit, String>(
+      (auth) => auth.state.greetingName,
+    );
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final ink = dark ? theme.colorScheme.onSurface : HomePage._ink;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
           padding: const EdgeInsets.only(right: 12, top: 2),
           child: Material(
-            color: Theme.of(context).cardColor,
+            color: theme.cardColor,
             borderRadius: BorderRadius.circular(13),
             child: InkWell(
               onTap: onOpenMenu,
               borderRadius: BorderRadius.circular(13),
-              child: const SizedBox(
+              child: SizedBox(
                 width: 46,
                 height: 46,
-                child: Icon(
-                  Icons.menu_rounded,
-                  color: HomePage._ink,
-                  size: 25,
-                ),
+                child: Icon(Icons.menu_rounded, color: ink, size: 25),
               ),
             ),
           ),
         ),
-        const Expanded(
+        Expanded(
           child: Padding(
-            padding: EdgeInsets.only(top: 4),
+            padding: const EdgeInsets.only(top: 4),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'WILUJENG SUMPING, USER!',
+                  'WILUJENG SUMPING, ${name.toUpperCase()}!',
+                  semanticsLabel: 'Wilujeng sumping, $name!',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: HomePage._blue,
+                    color: dark ? theme.colorScheme.primary : HomePage._blue,
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 1.1,
                   ),
                 ),
-                SizedBox(height: 7),
+                const SizedBox(height: 7),
                 Text(
                   'Mau ke mana hari ini?',
                   style: TextStyle(
-                    color: HomePage._ink,
+                    color: ink,
                     fontSize: 28,
                     height: 1.12,
                     fontWeight: FontWeight.w800,

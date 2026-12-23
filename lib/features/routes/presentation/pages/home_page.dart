@@ -36,7 +36,7 @@ class HomePage extends StatelessWidget {
     return SafeArea(
       bottom: false,
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -120,11 +120,11 @@ class _WelcomeSection extends StatelessWidget {
                 Text(
                   'WILUJENG SUMPING, ${name.toUpperCase()}!',
                   semanticsLabel: 'Wilujeng sumping, $name!',
-                  maxLines: 2,
+                  maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: theme.colorScheme.routeAccent,
-                    fontSize: 11,
+                    fontSize: 10,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 1.1,
                   ),
@@ -134,8 +134,8 @@ class _WelcomeSection extends StatelessWidget {
                   'Mau ke mana hari ini?',
                   style: TextStyle(
                     color: ink,
-                    fontSize: 28,
-                    height: 1.12,
+                    fontSize: 26,
+                    height: 1.15,
                     fontWeight: FontWeight.w800,
                     letterSpacing: -0.8,
                   ),

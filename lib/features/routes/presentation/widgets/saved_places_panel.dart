@@ -7,6 +7,7 @@ import '../../data/models/place_prediction.dart';
 import '../../data/repositories/places_repository.dart';
 import '../bloc/saved_places_cubit.dart';
 import 'add_place_sheet.dart';
+import 'destination_section.dart';
 
 class SavedPlacesPanel extends StatelessWidget {
   const SavedPlacesPanel({
@@ -69,6 +70,38 @@ class SavedPlacesPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<SavedPlacesCubit>().state;
+    final addButton = TextButton.icon(
+      onPressed: () => _add(context),
+      icon: const Icon(Icons.add, size: 17),
+      label: const Text('Tambah'),
+    );
+    Widget? status;
+    if (state.loading) {
+      status = const LinearProgressIndicator();
+    } else if (state.failed) {
+      status = TextButton.icon(
+        onPressed: context.read<SavedPlacesCubit>().refresh,
+        icon: const Icon(Icons.refresh),
+        label: const Text('Gagal memuat. Coba lagi'),
+      );
+    } else if (state.places.isEmpty) {
+      status = const Padding(
+        padding: EdgeInsets.all(10),
+        child: Text('Belum ada lokasi tersimpan.'),
+      );
+    }
+
+    if (compact) {
+      return DestinationSection(
+        title: 'LOKASI TERSIMPAN',
+        icon: Icons.bookmark_outline_rounded,
+        places: state.places.map((item) => item.place),
+        onSelect: onSelect,
+        action: addButton,
+        status: status,
+      );
+    }
+
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
     final border = Border.all(
@@ -95,47 +128,33 @@ class SavedPlacesPanel extends StatelessWidget {
         borderRadius: BorderRadius.circular(22),
       ),
       child: Padding(
-        padding: EdgeInsets.all(compact ? 10 : 14),
+        padding: const EdgeInsets.all(14),
         child: Column(
           children: [
             Row(
               children: [
-                if (!compact) ...[bookmark(), const SizedBox(width: 10)],
+                bookmark(),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     'Lokasi tersimpan',
                     style: TextStyle(
                       color: ink,
                       fontWeight: FontWeight.w800,
-                      fontSize: compact ? 14 : 16,
+                      fontSize: 16,
                     ),
                   ),
                 ),
-                TextButton.icon(
-                  onPressed: () => _add(context),
-                  icon: const Icon(Icons.add, size: 17),
-                  label: const Text('Tambah'),
-                ),
+                addButton,
               ],
             ),
-            if (state.loading)
-              const LinearProgressIndicator()
-            else if (state.failed)
-              TextButton.icon(
-                onPressed: context.read<SavedPlacesCubit>().refresh,
-                icon: const Icon(Icons.refresh),
-                label: const Text('Gagal memuat. Coba lagi'),
-              )
-            else if (state.places.isEmpty)
-              const Padding(
-                padding: EdgeInsets.all(10),
-                child: Text('Belum ada lokasi tersimpan.'),
-              )
+            if (status != null)
+              status
             else
               Container(
                 margin: const EdgeInsets.only(top: 6),
                 decoration: BoxDecoration(
-                  border: compact ? null : border,
+                  border: border,
                   borderRadius: BorderRadius.circular(18),
                 ),
                 child: Column(
@@ -149,9 +168,8 @@ class SavedPlacesPanel extends StatelessWidget {
                           endIndent: 6,
                         ),
                       ListTile(
-                        dense: compact,
-                        contentPadding: EdgeInsets.only(
-                          left: compact ? 0 : 12,
+                        contentPadding: const EdgeInsets.only(
+                          left: 12,
                           right: 4,
                         ),
                         leading: bookmark(),
@@ -171,17 +189,15 @@ class SavedPlacesPanel extends StatelessWidget {
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
                         ),
-                        trailing: compact
-                            ? const Icon(Icons.chevron_right_rounded)
-                            : IconButton(
-                                tooltip: 'Hapus ${item.place.name}',
-                                onPressed: () => _remove(context, item),
-                                icon: Icon(
-                                  Icons.delete_outline_rounded,
-                                  size: 20,
-                                  color: ink,
-                                ),
-                              ),
+                        trailing: IconButton(
+                          tooltip: 'Hapus ${item.place.name}',
+                          onPressed: () => _remove(context, item),
+                          icon: Icon(
+                            Icons.delete_outline_rounded,
+                            size: 20,
+                            color: ink,
+                          ),
+                        ),
                         onTap: () => onSelect(item.place),
                       ),
                     ],

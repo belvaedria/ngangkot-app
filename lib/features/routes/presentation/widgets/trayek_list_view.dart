@@ -69,11 +69,7 @@ class TrayekListView extends StatelessWidget {
                     backgroundColor: badgeColor,
                     foregroundColor: textOnTrayek(badgeColor),
                     child: Text(
-                      trayek.kodeTrayek.length >= 2
-                          ? trayek.kodeTrayek.substring(
-                              trayek.kodeTrayek.length - 2,
-                            )
-                          : trayek.kodeTrayek,
+                      trayek.kodeSingkat,
                       style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
                   ),

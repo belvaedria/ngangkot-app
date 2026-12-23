@@ -31,6 +31,18 @@ class TrayekModel {
     required this.warnaAngkot,
   });
 
+  String get kodeSingkat => kodeTrayek.length <= 2
+      ? kodeTrayek
+      : kodeTrayek.substring(kodeTrayek.length - 2);
+
+  // Both directions use the same vehicle image identified by gambar_url.
+  String get kodeGambar {
+    final image = gambarUrl?.trim();
+    if (image != null && image.isNotEmpty) return image;
+    if (!tampilDiMenu && kodeBalik?.isNotEmpty == true) return kodeBalik!;
+    return kodeTrayek;
+  }
+
   factory TrayekModel.fromJson(Map<String, dynamic> json) {
     return TrayekModel(
       id: (json['id'] as num).toInt(),

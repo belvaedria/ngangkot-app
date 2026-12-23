@@ -1040,7 +1040,7 @@ class _NavigasiPageState extends State<NavigasiPage> {
                 Positioned(
                   left: 24,
                   right: 24,
-                  bottom: 24,
+                  bottom: MediaQuery.paddingOf(context).bottom + 24,
                   child: PointerInterceptor(
                     child: FilledButton(
                       onPressed: () =>

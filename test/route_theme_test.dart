@@ -129,7 +129,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Cari lokasi, jalan, dan lainnya'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 350));
+      // Let the new route cover the map preview on Beranda.
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump();
       final bloc = tester.element(find.byType(GoogleMap)).read<ThemeBloc>();
       for (final mode in [ThemeMode.dark, ThemeMode.light]) {
         bloc.add(ThemeModeChanged(mode));

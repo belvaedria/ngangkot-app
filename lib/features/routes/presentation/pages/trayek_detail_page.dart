@@ -269,21 +269,16 @@ class _TrayekDetailPageState extends State<TrayekDetailPage> {
                     Row(
                       children: [
                         Image.asset(
-                          'assets/images/${trayek.kodeTrayek}.png',
+                          'assets/images/angkot/${trayek.kodeGambar}.png',
                           width: 100,
                           height: 70,
                           fit: BoxFit.contain,
-                          errorBuilder: (context, error, stackTrace) {
-                            return SizedBox(
-                              width: 100,
-                              height: 70,
-                              child: Icon(
-                                Icons.directions_bus,
-                                size: 44,
-                                color: colors.routeAccent,
-                              ),
-                            );
-                          },
+                          errorBuilder: (_, _, _) => Image.asset(
+                            'assets/images/angkot/default.png',
+                            width: 100,
+                            height: 70,
+                            fit: BoxFit.contain,
+                          ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(

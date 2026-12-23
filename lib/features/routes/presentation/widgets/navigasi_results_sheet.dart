@@ -7,6 +7,7 @@ import '../../data/models/place_prediction.dart';
 import '../../data/models/popular_destinations.dart';
 import '../bloc/navigasi_state.dart';
 import '../route_colors.dart';
+import 'destination_section.dart';
 import 'saved_places_panel.dart';
 
 class NavigasiResultsSheet extends StatelessWidget {
@@ -86,7 +87,12 @@ class NavigasiResultsSheet extends StatelessWidget {
             ),
             child: ListView(
               controller: scrollController,
-              padding: const EdgeInsets.fromLTRB(18, 10, 18, 28),
+              padding: EdgeInsets.fromLTRB(
+                18,
+                10,
+                18,
+                28 + MediaQuery.paddingOf(context).bottom,
+              ),
               children: [
                 Center(
                   child: Container(
@@ -220,72 +226,11 @@ class NavigasiResultsSheet extends StatelessWidget {
           SavedPlacesPanel(onSelect: onSelectDestination, compact: true),
         ],
         const SizedBox(height: 16),
-        Text(
-          'TUJUAN POPULER',
-          style: TextStyle(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-            fontSize: 11,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 0.7,
-          ),
-        ),
-        const SizedBox(height: 8),
-        ...kPopularDestinations.map(
-          (dest) => InkWell(
-            onTap: () => onSelectDestination(dest),
-            borderRadius: BorderRadius.circular(14),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 4),
-              child: Row(
-                children: [
-                  CircleAvatar(
-                    radius: 17,
-                    backgroundColor: colors.routeIconBackground,
-                    child: Icon(
-                      Icons.location_on_outlined,
-                      size: 18,
-                      color: colors.isDark
-                          ? colors.onPrimaryContainer
-                          : colors.routeAccent,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          dest.name,
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.onSurface,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          dest.formattedAddress,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .onSurfaceVariant,
-                            fontSize: 11,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    size: 20,
-                  ),
-                ],
-              ),
-            ),
-          ),
+        DestinationSection(
+          title: 'TUJUAN POPULER',
+          icon: Icons.location_on_outlined,
+          places: kPopularDestinations,
+          onSelect: onSelectDestination,
         ),
       ],
     );

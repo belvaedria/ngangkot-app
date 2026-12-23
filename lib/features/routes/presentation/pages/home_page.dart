@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
 
+import '../../../../app/app_menu_button.dart';
 import '../../../../core/external_link.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../data/models/trayek_model.dart';
@@ -32,8 +33,8 @@ class HomePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ColoredBox(
-      color: Theme.of(context).scaffoldBackgroundColor,
+    return SafeArea(
+      bottom: false,
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
         child: Column(
@@ -108,19 +109,7 @@ class _WelcomeSection extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(right: 12, top: 2),
-          child: Material(
-            color: theme.cardColor,
-            borderRadius: BorderRadius.circular(13),
-            child: InkWell(
-              onTap: onOpenMenu,
-              borderRadius: BorderRadius.circular(13),
-              child: SizedBox(
-                width: 46,
-                height: 46,
-                child: Icon(Icons.menu_rounded, color: ink, size: 25),
-              ),
-            ),
-          ),
+          child: AppMenuButton(onPressed: onOpenMenu),
         ),
         Expanded(
           child: Padding(
@@ -391,7 +380,7 @@ class _LastViewedTrayekInfo extends StatelessWidget {
                 borderRadius: BorderRadius.circular(7),
               ),
               child: Text(
-                trayek.kodeTrayek,
+                trayek.kodeSingkat,
                 style: TextStyle(
                   color: textOnTrayek(badgeColor),
                   fontSize: 10,

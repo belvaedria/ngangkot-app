@@ -92,6 +92,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Lokasi tersimpan'));
     await tester.pumpAndSettle();
+    expect(find.byType(NavigationBar), findsNothing);
     await tester.tap(find.text(_saved.name));
     await tester.pump();
     expect(_card(tester).destinationController.text, _saved.name);
@@ -122,6 +123,12 @@ void main() {
     await tester.pump();
     expect(_card(tester).destinationController.text, _saved.name);
     expect(find.text('Coba lagi'), findsNothing);
+    expect(await tester.binding.handlePopRoute(), isTrue);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Hapus ${_saved.name}'), findsOneWidget);
+    expect(await tester.binding.handlePopRoute(), isTrue);
+    await tester.pumpAndSettle();
+    expect(find.byType(NavigationBar), findsOneWidget);
   });
 
   testWidgets(
@@ -131,6 +138,19 @@ void main() {
       await tester.tap(find.text('Navigasi'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
+      final saved = find.text(_saved.name);
+      final popular = find.text('Braga City Walk');
+      expect(tester.getTopLeft(saved).dx, tester.getTopLeft(popular).dx);
+      expect(
+        tester.widget<Text>(saved).style,
+        tester.widget<Text>(popular).style,
+      );
+      expect(
+        tester.widget<Text>(find.text(_saved.formattedAddress)).maxLines,
+        1,
+      );
+      expect(find.text('Tambah'), findsOneWidget);
+      expect(find.byTooltip('Hapus ${_saved.name}'), findsNothing);
       final fields = find.byType(TextField);
       await tester.enterText(fields.first, 'A');
       _card(tester).originFocusNode.unfocus();

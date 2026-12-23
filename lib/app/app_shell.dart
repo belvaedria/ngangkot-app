@@ -1,7 +1,4 @@
 import 'package:flutter/material.dart';
-
-import '../features/routes/presentation/maps/route_map_view.dart';
-
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../features/auth/data/models/auth_user.dart';
@@ -9,21 +6,13 @@ import '../features/auth/presentation/cubit/auth_cubit.dart';
 import '../features/auth/presentation/widgets/login_required_dialog.dart';
 import '../features/education/presentation/pages/education_page.dart';
 import '../features/laporan/presentation/pages/laporan_page.dart';
-
-import '../features/routes/presentation/pages/trayek_page.dart';
+import '../features/routes/presentation/maps/route_map_view.dart';
 import '../features/routes/presentation/pages/navigasi_page.dart';
+import '../features/routes/presentation/pages/trayek_page.dart';
 import '../features/routes/presentation/widgets/saved_places_panel.dart';
+import 'app_menu_button.dart';
 
-enum AppPage {
-  beranda,
-  navigasi,
-  profil,
-  tersimpan,
-  sekitar,
-  trayek,
-  laporan,
-  edukasi,
-}
+enum _Service { navigasi, tersimpan, sekitar, trayek, laporan, edukasi }
 
 /// Aksi yang bisa dipanggil dari widget Beranda.
 class AppShellActions {
@@ -63,7 +52,7 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> {
-  AppPage _selectedPage = AppPage.beranda;
+  bool _showProfile = false;
 
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
@@ -71,36 +60,36 @@ class _AppShellState extends State<AppShell> {
 
   static const _blue = Color(0xFF2563EB);
 
-  static const _serviceItems = <({AppPage page, IconData icon, String label})>[
+  static const _serviceItems = <({_Service page, IconData icon, String label})>[
     (
-      page: AppPage.tersimpan,
+      page: _Service.tersimpan,
       icon: Icons.bookmark_border_rounded,
       label: 'Lokasi tersimpan',
     ),
     (
-      page: AppPage.sekitar,
+      page: _Service.sekitar,
       icon: Icons.location_on_outlined,
       label: 'Angkot sekitar',
     ),
     (
-      page: AppPage.trayek,
+      page: _Service.trayek,
       icon: Icons.alt_route_rounded,
       label: 'Lihat trayek',
     ),
     (
-      page: AppPage.laporan,
+      page: _Service.laporan,
       icon: Icons.report_problem_outlined,
       label: 'Laporan saya',
     ),
-    (page: AppPage.edukasi, icon: Icons.menu_book_outlined, label: 'Edukasi'),
+    (page: _Service.edukasi, icon: Icons.menu_book_outlined, label: 'Edukasi'),
   ];
 
   AppShellActions get _homeActions => AppShellActions(
-    openRoutes: () => _selectPage(AppPage.trayek),
-    openJourney: () => _selectPage(AppPage.navigasi),
-    openAngkotSekitar: () => _selectPage(AppPage.sekitar),
+    openRoutes: () => _openService(_Service.trayek),
+    openJourney: () => _openService(_Service.navigasi),
+    openAngkotSekitar: () => _openService(_Service.sekitar),
     loginRequired: _handleHomeLaporanAction,
-    openEducation: () => _selectPage(AppPage.edukasi),
+    openEducation: () => _openService(_Service.edukasi),
     openMenu: _openDrawer,
   );
 
@@ -110,20 +99,21 @@ class _AppShellState extends State<AppShell> {
     }
   }
 
-  Future<void> _selectPage(AppPage page) async {
-    if (page == AppPage.tersimpan) {
-      _closeDrawerIfNeeded();
+  void _selectTab({required bool profile}) {
+    _closeDrawerIfNeeded();
+    setState(() => _showProfile = profile);
+  }
+
+  Future<void> _openService(_Service page) async {
+    _closeDrawerIfNeeded();
+    if (page == _Service.tersimpan) {
       if (!await requireLogin(context) || !mounted) return;
     }
 
-    if (page == AppPage.sekitar) {
-      _closeDrawerIfNeeded();
-      setState(() => _selectedPage = page);
-      return;
-    }
-
-    setState(() => _selectedPage = page);
-    _closeDrawerIfNeeded();
+    // Each service owns a route so Android Back can return to its opener.
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (context) => _buildService(context, page)),
+    );
   }
 
   void _closeDrawerIfNeeded() {
@@ -134,32 +124,30 @@ class _AppShellState extends State<AppShell> {
 
   Future<void> _handleHomeLaporanAction() async {
     if (await requireLogin(context) && mounted) {
-      _selectPage(AppPage.laporan);
+      _openService(_Service.laporan);
     }
   }
 
-  Widget _currentPage() {
-    switch (_selectedPage) {
-      case AppPage.beranda:
-        return widget.homePageBuilder(_homeActions);
-      case AppPage.profil:
-        return widget.profilePage;
-      case AppPage.trayek:
+  Widget _buildService(BuildContext context, _Service page) {
+    void goBack() => Navigator.of(context).maybePop();
+
+    switch (page) {
+      case _Service.trayek:
         return const TrayekPage();
-      case AppPage.navigasi:
-        return NavigasiPage(onBack: () => _selectPage(AppPage.beranda));
-      case AppPage.edukasi:
-        return EducationPage(onBack: () => _selectPage(AppPage.beranda));
-      case AppPage.sekitar:
-        return NearbyAngkotMap(onBack: () => _selectPage(AppPage.beranda));
-      case AppPage.laporan:
-        return LaporanPage(onBack: () => _selectPage(AppPage.beranda));
-      case AppPage.tersimpan:
+      case _Service.navigasi:
+        return NavigasiPage(onBack: goBack);
+      case _Service.edukasi:
+        return Scaffold(body: EducationPage(onBack: goBack));
+      case _Service.sekitar:
+        return Scaffold(body: NearbyAngkotMap(onBack: goBack));
+      case _Service.laporan:
+        return Scaffold(body: LaporanPage(onBack: goBack));
+      case _Service.tersimpan:
         return Scaffold(
           appBar: AppBar(
             leading: IconButton(
               tooltip: 'Kembali',
-              onPressed: () => _selectPage(AppPage.beranda),
+              onPressed: goBack,
               icon: const Icon(Icons.arrow_back_rounded),
             ),
           ),
@@ -188,74 +176,40 @@ class _AppShellState extends State<AppShell> {
 
   @override
   Widget build(BuildContext context) {
-    if (_selectedPage == AppPage.sekitar) {
-      return Scaffold(body: _currentPage());
-    }
+    final tab = _showProfile
+        ? widget.profilePage
+        : widget.homePageBuilder(_homeActions);
     if (_isTabletOrLarger) {
       return Scaffold(
         body: Row(
           children: [
             SizedBox(width: 88, child: _buildRail()),
             const VerticalDivider(width: 1),
-            Expanded(child: _currentPage()),
+            Expanded(child: tab),
           ],
         ),
       );
     }
 
-    final hideGlobalAppBar =
-        _selectedPage == AppPage.beranda ||
-        _selectedPage == AppPage.profil ||
-        _selectedPage == AppPage.trayek ||
-        _selectedPage == AppPage.navigasi ||
-        _selectedPage == AppPage.edukasi ||
-        _selectedPage == AppPage.tersimpan ||
-        _selectedPage == AppPage.laporan;
-
+    final padding = MediaQuery.paddingOf(context);
     return Scaffold(
       key: _scaffoldKey,
-      appBar: hideGlobalAppBar
-          ? null
-          : AppBar(
-              title: const Text(
-                'ngangkot',
-                style: TextStyle(fontWeight: FontWeight.w800),
-              ),
-            ),
       drawer: Drawer(child: SafeArea(child: _buildDrawer())),
-      body: _selectedPage == AppPage.profil
+      body: _showProfile
           ? Stack(
               children: [
-                Positioned.fill(child: _currentPage()),
+                Positioned.fill(child: tab),
                 Positioned(
-                  top: MediaQuery.paddingOf(context).top + 14,
-                  left: 20,
-                  child: Material(
-                    color: Theme.of(context).cardColor,
-                    borderRadius: BorderRadius.circular(13),
-                    child: InkWell(
-                      onTap: _openDrawer,
-                      borderRadius: BorderRadius.circular(13),
-                      child: const SizedBox(
-                        width: 46,
-                        height: 46,
-                        child: Icon(
-                          Icons.menu_rounded,
-                          color: Color(0xFF102A43),
-                          size: 25,
-                        ),
-                      ),
-                    ),
-                  ),
+                  top: padding.top + 14,
+                  left: padding.left + 20,
+                  child: AppMenuButton(onPressed: _openDrawer),
                 ),
               ],
             )
-          : _currentPage(),
+          : tab,
       bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedPage == AppPage.profil ? 1 : 0,
-        onDestinationSelected: (index) {
-          _selectPage(index == 0 ? AppPage.beranda : AppPage.profil);
-        },
+        selectedIndex: _showProfile ? 1 : 0,
+        onDestinationSelected: (index) => _selectTab(profile: index == 1),
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.home_outlined),
@@ -284,10 +238,7 @@ class _AppShellState extends State<AppShell> {
               return ListTile(
                 leading: Icon(item.icon),
                 title: Text(item.label),
-                selected: _selectedPage == item.page,
-                selectedColor: _blue,
-                selectedTileColor: const Color(0xFFDBEAFE),
-                onTap: () => _selectPage(item.page),
+                onTap: () => _openService(item.page),
               );
             }).toList(),
           ),
@@ -299,10 +250,6 @@ class _AppShellState extends State<AppShell> {
   }
 
   Widget _buildRail() {
-    final selectedIndex = _serviceItems.indexWhere(
-      (item) => item.page == _selectedPage,
-    );
-
     return Column(
       children: [
         _accountHeader(compact: true),
@@ -312,9 +259,9 @@ class _AppShellState extends State<AppShell> {
             minWidth: 86,
             extended: false,
             labelType: NavigationRailLabelType.all,
-            selectedIndex: selectedIndex < 0 ? null : selectedIndex,
+            selectedIndex: null,
             onDestinationSelected: (index) {
-              _selectPage(_serviceItems[index].page);
+              _openService(_serviceItems[index].page);
             },
             destinations: _serviceItems.map((item) {
               return NavigationRailDestination(
@@ -367,20 +314,26 @@ class _AppShellState extends State<AppShell> {
         ? currentUser!.email
         : 'guest@ngangkot.com';
 
+    // On wide layouts the rail replaces the Beranda and Profil tabs.
+    final backToHome = compact && _showProfile;
     return Material(
       color: _blue,
       child: InkWell(
-        onTap: () => _selectPage(AppPage.profil),
+        onTap: () => _selectTab(profile: !backToHome),
         child: Padding(
           padding: EdgeInsets.symmetric(
             horizontal: compact ? 8 : 20,
             vertical: compact ? 14 : 20,
           ),
           child: compact
-              ? const Center(
+              ? Center(
                   child: CircleAvatar(
                     backgroundColor: Colors.white,
-                    child: Icon(Icons.person, color: _blue),
+                    child: Icon(
+                      backToHome ? Icons.home_rounded : Icons.person,
+                      color: _blue,
+                      semanticLabel: backToHome ? 'Beranda' : 'Profil',
+                    ),
                   ),
                 )
               : Row(

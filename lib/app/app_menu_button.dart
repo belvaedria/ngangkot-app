@@ -12,7 +12,7 @@ class AppMenuButton extends StatelessWidget {
     final theme = Theme.of(context);
     final radius = BorderRadius.circular(13);
     return Material(
-      color: theme.cardColor,
+      color: theme.colorScheme.surfaceContainerHighest,
       borderRadius: radius,
       child: InkWell(
         onTap: onPressed,
@@ -21,7 +21,7 @@ class AppMenuButton extends StatelessWidget {
           dimension: 46,
           child: Icon(
             Icons.menu_rounded,
-            color: theme.colorScheme.routeText,
+            color: theme.colorScheme.onSurface,
             size: 25,
             semanticLabel: 'Buka menu',
           ),
